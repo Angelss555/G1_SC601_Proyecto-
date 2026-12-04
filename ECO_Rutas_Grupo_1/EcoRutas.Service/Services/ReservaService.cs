@@ -104,6 +104,127 @@ namespace EcoRutas.Service.Services
 
             return ReservaResult.Conflict("No fue posible confirmar la reserva.");
         }
+
+        /// <summary>
+        /// Obtiene todas las reservas del usuario - Persona 1: Web API y Dashboard
+        /// </summary>
+        public async Task<ReservaListResult> ObtenerReservasUsuarioAsync(string usuarioId)
+        {
+            return await Task.Run(() =>
+            {
+                using (var unitOfWork = _unitOfWorkFactory())
+                {
+                    var reservas = unitOfWork.Repository<Reserva>().Query()
+                        .Where(r => r.UsuarioId == usuarioId)
+                        .Include(r => r.Detalles)
+                        .Include("Detalles.Salida.Tour")
+                        .OrderByDescending(r => r.FechaReserva)
+                        .Select(r => new
+                        {
+                            r.ReservaId,
+                            r.FechaReserva,
+                            TotalDetalles = r.Detalles.Count,
+                            TotalPasajeros = r.Detalles.Sum(d => d.CantidadPasajeros),
+                            Monto = r.Detalles.Sum(d => d.CantidadPasajeros * d.PrecioPorPersona)
+                        })
+                        .ToList();
+
+                    return ReservaListResult.Success(reservas);
+                }
+            });
+        }
+
+        /// <summary>
+        /// Obtiene el detalle completo de una reserva específica
+        /// </summary>
+        public async Task<ReservaDetalleResult> ObtenerDetalleReservaAsync(int reservaId, string usuarioId)
+        {
+            return await Task.Run(() =>
+            {
+                using (var unitOfWork = _unitOfWorkFactory())
+                {
+                    var reserva = unitOfWork.Repository<Reserva>().Query()
+                        .Where(r => r.ReservaId == reservaId && r.UsuarioId == usuarioId)
+                        .Include(r => r.Detalles)
+                        .Include("Detalles.Salida.Tour")
+                        .FirstOrDefault();
+
+                    if (reserva == null)
+                        return ReservaDetalleResult.NotFound("Reserva no encontrada");
+
+                    var detalle = new
+                    {
+                        reserva.ReservaId,
+                        reserva.FechaReserva,
+                        TotalPasajeros = reserva.Detalles.Sum(d => d.CantidadPasajeros),
+                        Monto = reserva.Detalles.Sum(d => d.CantidadPasajeros * d.PrecioPorPersona),
+                        Detalles = reserva.Detalles.Select(d => new
+                        {
+                            d.DetalleReservaId,
+                            d.SalidaId,
+                            TourNombre = d.Salida?.Tour?.Nombre,
+                            d.CantidadPasajeros,
+                            d.PrecioPorPersona,
+                            Subtotal = d.CantidadPasajeros * d.PrecioPorPersona,
+                            d.EstadoDetalleReservaId
+                        })
+                    };
+
+                    return ReservaDetalleResult.Success(detalle);
+                }
+            });
+        }
+
+        /// <summary>
+        /// Cancela una reserva (disponible hasta 48 horas antes)
+        /// </summary>
+        public async Task<ReservaResult> CancelarReservaAsync(int reservaId, string usuarioId)
+        {
+            return await Task.Run(async () =>
+            {
+                using (var unitOfWork = _unitOfWorkFactory())
+                using (var transaction = unitOfWork.BeginTransaction())
+                {
+                    try
+                    {
+                        var reserva = unitOfWork.Repository<Reserva>().Query()
+                            .Where(r => r.ReservaId == reservaId && r.UsuarioId == usuarioId)
+                            .Include(r => r.Detalles)
+                            .Include("Detalles.Salida")
+                            .FirstOrDefault();
+
+                        if (reserva == null)
+                            return ReservaResult.NotFound("Reserva no encontrada");
+
+                        // Validar si hay detalles cancelados o si es muy tarde para cancelar
+                        if (reserva.Detalles.Any(d => d.EstadoDetalleReservaId == EstadoDetalleReserva.CanceladaId))
+                            return ReservaResult.Conflict("Esta reserva ya fue cancelada");
+
+                        // Verificar que sea antes de 48 horas de la salida
+                        var proximaSalida = reserva.Detalles.Min(d => d.Salida?.FechaHora);
+                        if (proximaSalida.HasValue && (proximaSalida.Value - DateTime.Now).TotalHours < 48)
+                            return ReservaResult.Conflict("No puede cancelar una reserva con menos de 48 horas antes de la salida");
+
+                        // Cancelar detalles y liberar cupos
+                        foreach (var detalle in reserva.Detalles)
+                        {
+                            detalle.EstadoDetalleReservaId = EstadoDetalleReserva.CanceladaId;
+                            detalle.Salida.CuposDisponibles += detalle.CantidadPasajeros;
+                            unitOfWork.Repository<DetalleReserva>().Update(detalle);
+                        }
+
+                        await unitOfWork.SaveChangesAsync();
+                        transaction.Commit();
+                        return ReservaResult.Success(reservaId);
+                    }
+                    catch (Exception ex)
+                    {
+                        transaction.Rollback();
+                        return ReservaResult.BadRequest("Error al cancelar: " + ex.Message);
+                    }
+                }
+            });
+        }
     }
 
     // Clase que representa el resultado de la operación de reserva.
@@ -113,10 +234,36 @@ namespace EcoRutas.Service.Services
         public int StatusCode { get; private set; }
         public string Message { get; private set; }
         public int ReservaId { get; private set; }
+        public object Data { get; private set; }
 
         public static ReservaResult Success(int id) { return new ReservaResult { IsSuccess = true, StatusCode = 201, ReservaId = id }; }
         public static ReservaResult BadRequest(string message) { return new ReservaResult { StatusCode = 400, Message = message }; }
         public static ReservaResult Conflict(string message) { return new ReservaResult { StatusCode = 409, Message = message }; }
+        public static ReservaResult NotFound(string message) { return new ReservaResult { StatusCode = 404, Message = message }; }
+    }
+
+    public class ReservaListResult
+    {
+        public bool IsSuccess { get; private set; }
+        public int StatusCode { get; private set; }
+        public string Message { get; private set; }
+        public object Data { get; private set; }
+
+        public static ReservaListResult Success(object data) { return new ReservaListResult { IsSuccess = true, StatusCode = 200, Data = data }; }
+        public static ReservaListResult BadRequest(string message) { return new ReservaListResult { StatusCode = 400, Message = message }; }
+        public static ReservaListResult NotFound(string message) { return new ReservaListResult { StatusCode = 404, Message = message }; }
+    }
+
+    public class ReservaDetalleResult
+    {
+        public bool IsSuccess { get; private set; }
+        public int StatusCode { get; private set; }
+        public string Message { get; private set; }
+        public object Data { get; private set; }
+
+        public static ReservaDetalleResult Success(object data) { return new ReservaDetalleResult { IsSuccess = true, StatusCode = 200, Data = data }; }
+        public static ReservaDetalleResult BadRequest(string message) { return new ReservaDetalleResult { StatusCode = 400, Message = message }; }
+        public static ReservaDetalleResult NotFound(string message) { return new ReservaDetalleResult { StatusCode = 404, Message = message }; }
     }
 }
 

@@ -63,6 +63,7 @@
     <Compile Include="Entities\EstadoDetalleReserva.cs" />
     <Compile Include="Entities\ImagenTour.cs" />
     <Compile Include="Entities\Pase.cs" />
+    <Compile Include="Entities\Resena.cs" />
     <Compile Include="Entities\Reserva.cs" />
     <Compile Include="Entities\Salida.cs" />
     <Compile Include="Entities\Tour.cs" />
