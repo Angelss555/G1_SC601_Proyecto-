@@ -100,7 +100,8 @@
         ecoApi.notificar(d.tipo, d.titulo, d.texto);
 
         // 401: la sesión expiró. Se lleva al login y luego se regresa a esta misma página.
-        if (resultado.codigo === 401 && opciones.redirigirLogin !== false) {
+        if (resultado.codigo === 401 && opciones.redirigirLogin !== false &&
+            window.location.pathname.toLowerCase().indexOf('/account/login') !== 0) {
             setTimeout(function () {
                 window.location.href = URL_LOGIN + '?ReturnUrl=' + encodeURIComponent(window.location.pathname + window.location.search);
             }, 1800);

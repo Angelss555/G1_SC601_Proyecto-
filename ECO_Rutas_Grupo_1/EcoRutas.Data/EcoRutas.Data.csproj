@@ -71,6 +71,10 @@
     <Compile Include="Migrations\202611032105269_Inicial.Designer.cs">
       <DependentUpon>202611032105269_Inicial.cs</DependentUpon>
     </Compile>
+    <Compile Include="Migrations\202612081810589_AgregarResenas.cs" />
+    <Compile Include="Migrations\202612081810589_AgregarResenas.Designer.cs">
+      <DependentUpon>202612081810589_AgregarResenas.cs</DependentUpon>
+    </Compile>
     <Compile Include="Migrations\Configuration.cs" />
     <Compile Include="Properties\AssemblyInfo.cs" />
   </ItemGroup>
@@ -80,6 +84,9 @@
   <ItemGroup>
     <EmbeddedResource Include="Migrations\202611032105269_Inicial.resx">
       <DependentUpon>202611032105269_Inicial.cs</DependentUpon>
+    </EmbeddedResource>
+    <EmbeddedResource Include="Migrations\202612081810589_AgregarResenas.resx">
+      <DependentUpon>202612081810589_AgregarResenas.cs</DependentUpon>
     </EmbeddedResource>
   </ItemGroup>
   <Import Project="$(MSBuildToolsPath)\Microsoft.CSharp.targets" />
