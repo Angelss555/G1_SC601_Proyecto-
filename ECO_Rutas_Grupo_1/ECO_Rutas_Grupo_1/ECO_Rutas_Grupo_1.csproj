@@ -175,10 +175,6 @@
       <Project>{88D636E2-024F-4C06-AA7A-564CECB6BE15}</Project>
       <Name>EcoRutas.Repository</Name>
     </ProjectReference>
-    <ProjectReference Include="..\EcoRutas.Service\EcoRutas.Service.csproj">
-      <Project>{C7A4862C-47B6-4E30-81BE-3541ABB6877B}</Project>
-      <Name>EcoRutas.Service</Name>
-    </ProjectReference>
   </ItemGroup>
   <ItemGroup>
     <Compile Include="App_Start\BundleConfig.cs" />
@@ -187,6 +183,18 @@
     <Compile Include="App_Start\RouteConfig.cs" />
     <Compile Include="App_Start\Startup.Auth.cs" />
     <Compile Include="Controllers\AccountController.cs" />
+    <Compile Include="Controllers\Api\ApiNoEncontradoController.cs" />
+    <Compile Include="Controllers\Api\DashboardApiController.cs" />
+    <Compile Include="Controllers\Api\GuiaApiController.cs" />
+    <Compile Include="Controllers\Api\ResenasApiController.cs" />
+    <Compile Include="Controllers\Api\ReservasApiController.cs" />
+    <Compile Include="Controllers\DashboardController.cs" />
+    <Compile Include="Seguridad\ApiAuthorizeAttribute.cs" />
+    <Compile Include="Seguridad\ApiControllerBase.cs" />
+    <Compile Include="Seguridad\ApiManejoErroresAttribute.cs" />
+    <Compile Include="Seguridad\ApiRespuesta.cs" />
+    <Compile Include="Seguridad\ApiValidarAntiForgeryAttribute.cs" />
+    <Compile Include="Seguridad\SolicitudApi.cs" />
     <Compile Include="Controllers\CarritoController.cs" />
     <Compile Include="Controllers\GuiaController.cs" />
     <Compile Include="Controllers\HistorialController.cs" />
@@ -201,6 +209,8 @@
     <Compile Include="Models\ManageViewModels.cs" />
     <Compile Include="Properties\AssemblyInfo.cs" />
     <Content Include="Scripts\eco-confirmacion.js" />
+    <Content Include="Scripts\eco-api.js" />
+    <Content Include="Views\Dashboard\Index.cshtml" />
     <Compile Include="Startup.cs" />
   </ItemGroup>
   <ItemGroup>

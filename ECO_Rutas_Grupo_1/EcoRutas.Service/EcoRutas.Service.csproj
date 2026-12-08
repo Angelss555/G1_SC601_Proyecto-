@@ -85,6 +85,11 @@
     <Compile Include="Services\ReservaService.cs" />
     <Compile Include="Properties\AssemblyInfo.cs" />
     <Compile Include="Services\UsuarioService.cs" />
+    <Compile Include="Interfaces\IAutorizacionRecursosService.cs" />
+    <Compile Include="Models\ResenaModels.cs" />
+    <Compile Include="Services\AutorizacionRecursosService.cs" />
+    <Compile Include="Services\DashboardService.cs" />
+    <Compile Include="Services\ResenaService.cs" />
   </ItemGroup>
   <ItemGroup>
     <None Include="App.config" />
