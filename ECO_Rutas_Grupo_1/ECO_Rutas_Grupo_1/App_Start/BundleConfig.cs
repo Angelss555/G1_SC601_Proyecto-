@@ -22,6 +22,12 @@ namespace ECO_Rutas_Grupo_1
             bundles.Add(new Bundle("~/bundles/bootstrap").Include(
                       "~/Scripts/bootstrap.js"));
 
+            // Persona 3: cliente único de la API (token CSRF y mensajes por código HTTP).
+            // Se usa Bundle y no ScriptBundle porque el minificador de WebGrease no entiende
+            // async/await y en modo Release rompería el archivo (igual que con bootstrap arriba).
+            bundles.Add(new Bundle("~/bundles/ecoapi").Include(
+                      "~/Scripts/eco-api.js"));
+
             bundles.Add(new StyleBundle("~/Content/css").Include(
                       "~/Content/bootstrap.css",
                       "~/Content/site.css"));

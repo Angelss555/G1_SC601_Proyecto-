@@ -32,6 +32,9 @@
                             <li class="nav-item">
                                 @Html.ActionLink("Usuarios", "Index", "Usuarios", new { area = "" }, new { @class = "nav-link" })
                             </li>
+                            <li class="nav-item">
+                                @Html.ActionLink("Dashboard", "Index", "Dashboard", new { area = "" }, new { @class = "nav-link" })
+                            </li>
                         }
                         @if (User.IsInRole("Asociado"))
                         {
@@ -70,8 +73,15 @@
         </div>
     </footer>
 
+    @* Persona 3: token antifalsificación (CSRF) que eco-api.js envía en cada POST/PUT/DELETE *@
+    <form id="eco-antiforgery" class="d-none" aria-hidden="true">@Html.AntiForgeryToken()</form>
+
+    @* Persona 3: contenedor donde eco-api.js muestra los mensajes (Bootstrap 5 Toasts) *@
+    <div id="eco-toasts" class="toast-container position-fixed bottom-0 end-0 p-3" style="z-index: 1090;"></div>
+
     @Scripts.Render("~/bundles/jquery")
     @Scripts.Render("~/bundles/bootstrap")
+    @Scripts.Render("~/bundles/ecoapi")
     @RenderSection("scripts", required: false)
 </body>
 </html>

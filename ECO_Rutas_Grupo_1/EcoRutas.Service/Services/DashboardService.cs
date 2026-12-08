@@ -1,231 +1,165 @@
 using System;
 using System.Collections.Generic;
+using System.Data.Entity;
+using System.Globalization;
 using System.Linq;
 using System.Threading.Tasks;
-using EcoRutas.Repository;
+using EcoRutas.Data.Entities;
+using EcoRutas.Service.Interfaces;
 
+// Persona 1 ‚Äî √Ångel (dise√±o original del Dashboard).
+// Ajuste de integraci√≥n (Persona 3, Valeria): la versi√≥n original usaba propiedades que no
+// existen (unitOfWork.Reservas, Salida.FechaHoraInicio, Salida.Cupos) y depend√≠a de
+// EcoRutas.Repository, lo que crea una referencia circular (Repository ya depende de Service).
+// Se conservaron los mismos m√©todos y DTOs para que la vista del Dashboard no cambie.
 namespace EcoRutas.Service.Services
 {
-    /// <summary>
-    /// Service para la gestiÛn del Dashboard con estadÌsticas
-    /// Persona 1: Web API y Dashboard
-    /// </summary>
     public class DashboardService
     {
-        private readonly Func<EfUnitOfWork> _unitOfWorkFactory;
+        private static readonly CultureInfo Cultura = new CultureInfo("es-CR");
+        private readonly Func<IUnitOfWork> _unitOfWorkFactory;
 
-        public DashboardService(Func<EfUnitOfWork> unitOfWorkFactory)
+        public DashboardService(Func<IUnitOfWork> unitOfWorkFactory)
         {
-            _unitOfWorkFactory = unitOfWorkFactory;
+            _unitOfWorkFactory = unitOfWorkFactory ?? throw new ArgumentNullException(nameof(unitOfWorkFactory));
         }
 
-        /// <summary>
-        /// Obtiene las estadÌsticas generales del dashboard
-        /// </summary>
         public async Task<DashboardEstadisticasModel> ObtenerEstadisticasAsync()
         {
-            return await Task.Run(() =>
+            using (var unitOfWork = _unitOfWorkFactory())
             {
-                using (var unitOfWork = _unitOfWorkFactory())
+                var ahora = DateTime.Now;
+                var hace30Dias = ahora.AddDays(-30);
+
+                var reservas = unitOfWork.Repository<Reserva>().Query();
+                var detallesVigentes = unitOfWork.Repository<DetalleReserva>().Query()
+                    .Where(d => d.EstadoDetalleReservaId != EstadoDetalleReserva.CanceladaId);
+                var salidas = unitOfWork.Repository<Salida>().Query();
+                var resenas = unitOfWork.Repository<Resena>().Query();
+
+                return new DashboardEstadisticasModel
                 {
-                    var ahora = DateTime.Now;
-                    var hace30Dias = ahora.AddDays(-30);
-                    var hace7Dias = ahora.AddDays(-7);
-
-                    var totalReservas = unitOfWork.Reservas.GetAll().Count();
-                    var totalReservasUltimoMes = unitOfWork.Reservas
-                        .GetAll()
-                        .Count(r => r.FechaReserva >= hace30Dias);
-
-                    var totalIngresos = unitOfWork.DetallesReserva
-                        .GetAll()
-                        .Sum(d => d.CantidadPasajeros * d.PrecioPorPersona);
-
-                    var ingresosUltimoMes = unitOfWork.DetallesReserva
-                        .GetAll()
+                    TotalReservas = await reservas.CountAsync(),
+                    TotalReservasUltimoMes = await reservas.CountAsync(r => r.FechaReserva >= hace30Dias),
+                    TotalIngresos = await detallesVigentes
+                        .SumAsync(d => (decimal?)(d.CantidadPasajeros * d.PrecioPorPersona)) ?? 0m,
+                    IngresosUltimoMes = await detallesVigentes
                         .Where(d => d.Reserva.FechaReserva >= hace30Dias)
-                        .Sum(d => d.CantidadPasajeros * d.PrecioPorPersona);
-
-                    var totalSalidas = unitOfWork.Salidas.GetAll().Count();
-                    var salidasActivas = unitOfWork.Salidas
-                        .GetAll()
-                        .Count(s => s.FechaHoraInicio > ahora && s.Cupos > 0);
-
-                    var totalUsuarios = unitOfWork.Users.GetAll().Count();
-                    var totalResenas = unitOfWork.Resenas.GetAll().Count();
-                    var totalResenasPublicadas = unitOfWork.Resenas
-                        .GetAll()
-                        .Count(r => r.Publicada);
-
-                    var calificacionPromedio = unitOfWork.Resenas
-                        .GetAll()
-                        .Where(r => r.Publicada)
-                        .Average(r => (double?)r.Calificacion) ?? 0;
-
-                    return new DashboardEstadisticasModel
-                    {
-                        TotalReservas = totalReservas,
-                        TotalReservasUltimoMes = totalReservasUltimoMes,
-                        TotalIngresos = totalIngresos,
-                        IngresosUltimoMes = ingresosUltimoMes,
-                        TotalSalidas = totalSalidas,
-                        SalidasActivas = salidasActivas,
-                        TotalUsuarios = totalUsuarios,
-                        TotalResenas = totalResenas,
-                        TotalResenasPublicadas = totalResenasPublicadas,
-                        CalificacionPromedio = Math.Round(calificacionPromedio, 2),
-                        FechaActualizacion = DateTime.Now
-                    };
-                }
-            });
+                        .SumAsync(d => (decimal?)(d.CantidadPasajeros * d.PrecioPorPersona)) ?? 0m,
+                    TotalSalidas = await salidas.CountAsync(),
+                    SalidasActivas = await salidas.CountAsync(s =>
+                        s.FechaHora > ahora && s.EstadoId == Estado.ActivoId && s.CuposDisponibles > 0),
+                    TotalUsuarios = await unitOfWork.Repository<ApplicationUser>().Query().CountAsync(),
+                    TotalResenas = await resenas.CountAsync(),
+                    TotalResenasPublicadas = await resenas.CountAsync(r => r.Publicada),
+                    CalificacionPromedio = Math.Round(await resenas.Where(r => r.Publicada)
+                        .AverageAsync(r => (double?)r.Calificacion) ?? 0d, 2),
+                    FechaActualizacion = ahora
+                };
+            }
         }
 
-        /// <summary>
-        /// Obtiene datos para gr·fico de reservas por dÌa (˙ltimos 7 dÌas)
-        /// </summary>
         public async Task<List<GraficoReservasPorDiaModel>> ObtenerGraficoReservasPorDiaAsync()
         {
-            return await Task.Run(() =>
+            using (var unitOfWork = _unitOfWorkFactory())
             {
-                using (var unitOfWork = _unitOfWorkFactory())
-                {
-                    var hace7Dias = DateTime.Now.AddDays(-7);
+                var desde = DateTime.Today.AddDays(-6);
 
-                    var datos = Enumerable.Range(0, 7)
-                        .Select(i => DateTime.Now.AddDays(-6 + i).Date)
-                        .GroupJoin(
-                            unitOfWork.Reservas
-                                .GetAll()
-                                .Where(r => r.FechaReserva >= hace7Dias)
-                                .GroupBy(r => r.FechaReserva.Date)
-                                .Select(g => new { Fecha = g.Key, Cantidad = g.Count() }),
-                            fecha => fecha,
-                            grupo => grupo.Fecha,
-                            (fecha, grupo) => new GraficoReservasPorDiaModel
-                            {
-                                Fecha = fecha.ToString("yyyy-MM-dd"),
-                                Dia = fecha.ToString("dddd", new System.Globalization.CultureInfo("es-ES")),
-                                Cantidad = grupo.FirstOrDefault()?.Cantidad ?? 0
-                            })
-                        .ToList();
+                // EF6 no traduce ".Date" a SQL: se traen solo las fechas y se agrupa en memoria.
+                var fechas = await unitOfWork.Repository<Reserva>().Query()
+                    .Where(r => r.FechaReserva >= desde)
+                    .Select(r => r.FechaReserva)
+                    .ToListAsync();
 
-                    return datos;
-                }
-            });
+                return Enumerable.Range(0, 7)
+                    .Select(i => desde.AddDays(i))
+                    .Select(dia => new GraficoReservasPorDiaModel
+                    {
+                        Fecha = dia.ToString("yyyy-MM-dd"),
+                        Dia = dia.ToString("dddd", Cultura),
+                        Cantidad = fechas.Count(f => f.Date == dia)
+                    })
+                    .ToList();
+            }
         }
 
-        /// <summary>
-        /// Obtiene datos para gr·fico de ingresos por mes (˙ltimos 12 meses)
-        /// </summary>
         public async Task<List<GraficoIngresosPorMesModel>> ObtenerGraficoIngresosPorMesAsync()
         {
-            return await Task.Run(() =>
+            using (var unitOfWork = _unitOfWorkFactory())
             {
-                using (var unitOfWork = _unitOfWorkFactory())
-                {
-                    var hace12Meses = DateTime.Now.AddMonths(-11);
+                var primerMes = new DateTime(DateTime.Today.Year, DateTime.Today.Month, 1).AddMonths(-11);
 
-                    var datos = Enumerable.Range(0, 12)
-                        .Select(i => DateTime.Now.AddMonths(-11 + i))
-                        .Select(mes => new
-                        {
-                            Fecha = new DateTime(mes.Year, mes.Month, 1),
-                            MesNombre = mes.ToString("MMMM yyyy", new System.Globalization.CultureInfo("es-ES"))
-                        })
-                        .GroupJoin(
-                            unitOfWork.DetallesReserva
-                                .GetAll()
-                                .Where(d => d.Reserva.FechaReserva >= hace12Meses)
-                                .GroupBy(d => new { d.Reserva.FechaReserva.Year, d.Reserva.FechaReserva.Month })
-                                .Select(g => new
-                                {
-                                    Fecha = new DateTime(g.Key.Year, g.Key.Month, 1),
-                                    Monto = g.Sum(d => d.CantidadPasajeros * d.PrecioPorPersona)
-                                }),
-                            m => m.Fecha,
-                            ing => ing.Fecha,
-                            (m, ing) => new GraficoIngresosPorMesModel
-                            {
-                                Mes = m.MesNombre,
-                                Ingresos = ing.FirstOrDefault()?.Monto ?? 0
-                            })
-                        .ToList();
+                var movimientos = await unitOfWork.Repository<DetalleReserva>().Query()
+                    .Where(d => d.EstadoDetalleReservaId != EstadoDetalleReserva.CanceladaId
+                             && d.Reserva.FechaReserva >= primerMes)
+                    .Select(d => new { d.Reserva.FechaReserva, Monto = d.CantidadPasajeros * d.PrecioPorPersona })
+                    .ToListAsync();
 
-                    return datos;
-                }
-            });
+                return Enumerable.Range(0, 12)
+                    .Select(i => primerMes.AddMonths(i))
+                    .Select(mes => new GraficoIngresosPorMesModel
+                    {
+                        Mes = mes.ToString("MMM yyyy", Cultura),
+                        Ingresos = movimientos
+                            .Where(m => m.FechaReserva.Year == mes.Year && m.FechaReserva.Month == mes.Month)
+                            .Sum(m => m.Monto)
+                    })
+                    .ToList();
+            }
         }
 
-        /// <summary>
-        /// Obtiene datos para gr·fico de distribuciÛn de calificaciones de reseÒas
-        /// </summary>
         public async Task<List<GraficoCalificacionesModel>> ObtenerGraficoCalificacionesAsync()
         {
-            return await Task.Run(() =>
+            using (var unitOfWork = _unitOfWorkFactory())
             {
-                using (var unitOfWork = _unitOfWorkFactory())
-                {
-                    var datos = unitOfWork.Resenas
-                        .GetAll()
-                        .Where(r => r.Publicada)
-                        .GroupBy(r => r.Calificacion)
-                        .OrderBy(g => g.Key)
-                        .Select(g => new GraficoCalificacionesModel
-                        {
-                            Calificacion = g.Key,
-                            Cantidad = g.Count(),
-                            Porcentaje = Math.Round((g.Count() * 100.0) / unitOfWork.Resenas.GetAll().Count(r => r.Publicada), 2)
-                        })
-                        .ToList();
+                var calificaciones = await unitOfWork.Repository<Resena>().Query()
+                    .Where(r => r.Publicada)
+                    .Select(r => r.Calificacion)
+                    .ToListAsync();
 
-                    // Asegurar que todas las calificaciones (1-5) est·n presentes
-                    for (int i = 1; i <= 5; i++)
+                var total = calificaciones.Count;
+
+                return Enumerable.Range(1, 5)
+                    .Select(estrellas =>
                     {
-                        if (!datos.Any(d => d.Calificacion == i))
+                        var cantidad = calificaciones.Count(c => c == estrellas);
+                        return new GraficoCalificacionesModel
                         {
-                            datos.Add(new GraficoCalificacionesModel { Calificacion = i, Cantidad = 0, Porcentaje = 0 });
-                        }
-                    }
-
-                    return datos.OrderBy(d => d.Calificacion).ToList();
-                }
-            });
+                            Calificacion = estrellas,
+                            Cantidad = cantidad,
+                            Porcentaje = total == 0 ? 0 : Math.Round(cantidad * 100.0 / total, 2)
+                        };
+                    })
+                    .ToList();
+            }
         }
 
-        /// <summary>
-        /// Obtiene los tours m·s reservados
-        /// </summary>
         public async Task<List<TourMasReservadoModel>> ObtenerToursMasReservadosAsync(int top = 5)
         {
-            return await Task.Run(() =>
-            {
-                using (var unitOfWork = _unitOfWorkFactory())
-                {
-                    var datos = unitOfWork.DetallesReserva
-                        .GetAll()
-                        .GroupBy(d => d.Salida.TourId)
-                        .Join(unitOfWork.Tours.GetAll(),
-                            g => g.Key,
-                            t => t.TourId,
-                            (g, t) => new TourMasReservadoModel
-                            {
-                                TourId = t.TourId,
-                                NombreTour = t.Nombre,
-                                TotalReservas = g.Count(),
-                                TotalPasajeros = g.Sum(x => x.CantidadPasajeros),
-                                IngresoTotal = g.Sum(x => x.CantidadPasajeros * x.PrecioPorPersona)
-                            })
-                        .OrderByDescending(x => x.TotalPasajeros)
-                        .Take(top)
-                        .ToList();
+            if (top < 1) top = 1;
+            if (top > 20) top = 20;
 
-                    return datos;
-                }
-            });
+            using (var unitOfWork = _unitOfWorkFactory())
+            {
+                return await unitOfWork.Repository<DetalleReserva>().Query()
+                    .Where(d => d.EstadoDetalleReservaId != EstadoDetalleReserva.CanceladaId)
+                    .GroupBy(d => new { d.Salida.TourId, d.Salida.Tour.Nombre })
+                    .Select(g => new TourMasReservadoModel
+                    {
+                        TourId = g.Key.TourId,
+                        NombreTour = g.Key.Nombre,
+                        TotalReservas = g.Count(),
+                        TotalPasajeros = g.Sum(x => x.CantidadPasajeros),
+                        IngresoTotal = g.Sum(x => x.CantidadPasajeros * x.PrecioPorPersona)
+                    })
+                    .OrderByDescending(x => x.TotalPasajeros)
+                    .Take(top)
+                    .ToListAsync();
+            }
         }
     }
 
-    // DTOs para Dashboard
+    // DTOs del Dashboard (sin cambios respecto al dise√±o de Persona 1)
     public class DashboardEstadisticasModel
     {
         public int TotalReservas { get; set; }
