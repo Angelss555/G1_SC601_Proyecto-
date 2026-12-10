@@ -67,6 +67,7 @@ else
                     <th>Fecha y hora</th>
                     <th>Precio por persona</th>
                     <th>Cupos disponibles</th>
+
                     @if (User.Identity.IsAuthenticated && User.IsInRole("Asociado"))
                     {
                         <th>Reservar</th>
@@ -79,7 +80,9 @@ else
                 {
                     <tr>
                         <td>@salida.FechaHora.ToString("dd/MM/yyyy HH:mm")</td>
+
                         <td>@salida.PrecioPorPersona.ToString("C")</td>
+
                         <td>@salida.CuposDisponibles</td>
 
                         @if (User.Identity.IsAuthenticated && User.IsInRole("Asociado"))
@@ -89,6 +92,7 @@ else
                                     <select class="form-control cantidad-pasajeros"
                                             style="width:75px;"
                                             data-salida-id="@salida.SalidaId">
+
                                         @for (int i = 1; i <= Math.Min(6, salida.CuposDisponibles); i++)
                                         {
                                             <option value="@i">@i</option>
@@ -127,29 +131,44 @@ else
 </p>
 
 @section scripts {
+
+    @Html.AntiForgeryToken()
+
     <script>
         document.querySelectorAll(".btn-agregar-carrito").forEach(function (boton) {
+
             boton.addEventListener("click", async function () {
+
                 var salidaId = this.dataset.salidaId;
+
                 var selector = document.querySelector(
                     '.cantidad-pasajeros[data-salida-id="' + salidaId + '"]'
                 );
 
                 var cantidad = selector.value;
+
                 var mensaje = document.getElementById("mensajeCarrito");
+
+                var token = document.querySelector(
+                    'input[name="__RequestVerificationToken"]'
+                ).value;
 
                 this.disabled = true;
 
                 try {
+
+                    var parametros = new URLSearchParams({
+                        salidaId: salidaId,
+                        cantidadPasajeros: cantidad,
+                        __RequestVerificationToken: token
+                    });
+
                     var respuesta = await fetch('@Url.Action("Agregar", "Carrito")', {
                         method: "POST",
                         headers: {
                             "Content-Type": "application/x-www-form-urlencoded"
                         },
-                        body: new URLSearchParams({
-                            salidaId: salidaId,
-                            cantidadPasajeros: cantidad
-                        })
+                        body: parametros
                     });
 
                     if (!respuesta.ok) {
@@ -157,20 +176,32 @@ else
                         throw new Error(error || "No se pudo agregar la salida.");
                     }
 
-                    await respuesta.json();
+                    var resultado = await respuesta.json();
+
+                    if (!resultado.success) {
+                        throw new Error(
+                            resultado.mensaje || "No se pudo agregar la salida."
+                        );
+                    }
 
                     mensaje.className = "alert alert-success";
-                    mensaje.textContent =
-                        "La salida se agregó correctamente al carrito.";
+                    mensaje.textContent = resultado.mensaje;
+
                 }
                 catch (error) {
+
                     mensaje.className = "alert alert-danger";
                     mensaje.textContent = error.message;
+
                 }
                 finally {
+
                     this.disabled = false;
+
                 }
+
             });
+
         });
     </script>
 }

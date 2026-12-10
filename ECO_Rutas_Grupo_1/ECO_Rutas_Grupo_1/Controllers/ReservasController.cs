@@ -2,7 +2,6 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
 using System.Web.Mvc;
-using Microsoft.AspNet.Identity;
 using EcoRutas.Data.Entities;
 using EcoRutas.Repository;
 using EcoRutas.Service.Models;

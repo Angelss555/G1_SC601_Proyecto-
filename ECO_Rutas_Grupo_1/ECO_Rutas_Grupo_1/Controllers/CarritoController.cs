@@ -1,3 +1,5 @@
+
+using System;
 using System.Collections.Generic;
 using System.Data.Entity;
 using System.Linq;
@@ -26,7 +28,6 @@ namespace ECO_Rutas_Grupo_1.Controllers
             }
         }
 
-        // Mostrar la p�gina del carrito.
         [HttpGet]
         public ActionResult Index()
         {
@@ -39,55 +40,117 @@ namespace ECO_Rutas_Grupo_1.Controllers
             return Json(Items, JsonRequestBehavior.AllowGet);
         }
 
-        // Agregar una salida al carrito.
         [HttpPost]
         [ValidateAntiForgeryToken]
         public ActionResult Agregar(int salidaId, int cantidadPasajeros)
         {
             if (salidaId <= 0 || cantidadPasajeros < 1 || cantidadPasajeros > 6)
-                return new HttpStatusCodeResult(400, "Indique una salida y entre 1 y 6 pasajeros.");
+            {
+                Response.StatusCode = 400;
+                return Json(new
+                {
+                    success = false,
+                    mensaje = "Indique una salida y entre 1 y 6 pasajeros."
+                });
+            }
 
             using (var unitOfWork = new EfUnitOfWork())
             {
                 var salida = unitOfWork.Repository<Salida>().Query()
-                    .Include(salidaRecord => salidaRecord.Tour)
-                    .SingleOrDefault(salidaRecord => salidaRecord.SalidaId == salidaId);
+                    .Include(s => s.Tour)
+                    .SingleOrDefault(s => s.SalidaId == salidaId);
 
-                if (salida == null || salida.EstadoId != Estado.ActivoId ||
-                    salida.Tour == null || salida.Tour.EstadoId != Estado.ActivoId ||
-                    salida.FechaHora <= System.DateTime.Now || salida.ListaCerrada)
-                    return new HttpStatusCodeResult(400, "La salida no esta disponible para agregar.");
+                if (salida == null ||
+                    salida.EstadoId != Estado.ActivoId ||
+                    salida.Tour == null ||
+                    salida.Tour.EstadoId != Estado.ActivoId ||
+                    salida.FechaHora <= DateTime.Now ||
+                    salida.ListaCerrada)
+                {
+                    Response.StatusCode = 400;
+                    return Json(new
+                    {
+                        success = false,
+                        mensaje = "La salida no está disponible para agregar."
+                    });
+                }
 
                 if (salida.CuposDisponibles < cantidadPasajeros)
-                    return new HttpStatusCodeResult(400, "La salida no tiene suficientes cupos disponibles.");
+                {
+                    Response.StatusCode = 400;
+                    return Json(new
+                    {
+                        success = false,
+                        mensaje = "No hay suficientes cupos disponibles."
+                    });
+                }
             }
 
             var items = Items;
-            var item = items.SingleOrDefault(current => current.SalidaId == salidaId);
+
+            var item = items.SingleOrDefault(
+                current => current.SalidaId == salidaId);
+
             if (item == null)
-                items.Add(new CarritoItem { SalidaId = salidaId, CantidadPasajeros = cantidadPasajeros });
+            {
+                items.Add(new CarritoItem
+                {
+                    SalidaId = salidaId,
+                    CantidadPasajeros = cantidadPasajeros
+                });
+            }
             else
+            {
                 item.CantidadPasajeros = cantidadPasajeros;
+            }
 
             Items = items;
-            return Request.IsAjaxRequest() ? (ActionResult)Json(items) : RedirectToAction("Index");
+
+            return Json(new
+            {
+                success = true,
+                mensaje = "La salida se agregó correctamente al carrito.",
+                items = items
+            });
         }
 
         [HttpPost]
         [ValidateAntiForgeryToken]
         public ActionResult Modificar(int id, int cantidadPasajeros)
         {
-            if (cantidadPasajeros < 1 || cantidadPasajeros > 6)
-                return new HttpStatusCodeResult(400, "La cantidad debe estar entre 1 y 6.");
+            if (id <= 0 || cantidadPasajeros < 1 || cantidadPasajeros > 6)
+            {
+                return new HttpStatusCodeResult(
+                    400, "La cantidad debe estar entre 1 y 6.");
+            }
 
             var items = Items;
-            var item = items.SingleOrDefault(current => current.SalidaId == id);
+
+            var item = items.SingleOrDefault(
+                current => current.SalidaId == id);
+
             if (item == null)
+            {
                 return HttpNotFound();
+            }
+
+            using (var unitOfWork = new EfUnitOfWork())
+            {
+                var salida = unitOfWork.Repository<Salida>().Query()
+                    .SingleOrDefault(s => s.SalidaId == id);
+
+                if (salida == null ||
+                    salida.CuposDisponibles < cantidadPasajeros)
+                {
+                    return new HttpStatusCodeResult(
+                        400, "No hay suficientes cupos disponibles.");
+                }
+            }
 
             item.CantidadPasajeros = cantidadPasajeros;
             Items = items;
-            return Request.IsAjaxRequest() ? (ActionResult)Json(items) : RedirectToAction("Index");
+
+            return RedirectToAction("Index");
         }
 
         [HttpPost]
@@ -97,7 +160,8 @@ namespace ECO_Rutas_Grupo_1.Controllers
             var items = Items;
             items.RemoveAll(current => current.SalidaId == id);
             Items = items;
-            return Request.IsAjaxRequest() ? (ActionResult)Json(items) : RedirectToAction("Index");
+
+            return RedirectToAction("Index");
         }
     }
 }
