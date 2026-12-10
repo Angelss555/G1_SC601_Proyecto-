@@ -7,6 +7,7 @@ using EcoRutas.Data.Entities;
 using EcoRutas.Repository;
 using EcoRutas.Service.Models;
 using EcoRutas.Service.Services;
+using Microsoft.AspNet.Identity;
 
 namespace ECO_Rutas_Grupo_1.Controllers
 {
@@ -49,7 +50,7 @@ namespace ECO_Rutas_Grupo_1.Controllers
                 if (Request.IsAjaxRequest())
                 {
                     Response.StatusCode = 400;
-                    return Json(new { ok = false, mensaje = "Los datos de los pasajeros no son v·lidos." });
+                    return Json(new { ok = false, mensaje = "Los datos de los pasajeros no son v√°lidos." });
                 }
                 return View(model);
             }

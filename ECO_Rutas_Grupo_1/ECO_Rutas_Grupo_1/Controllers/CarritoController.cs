@@ -15,10 +15,18 @@ namespace ECO_Rutas_Grupo_1.Controllers
 
         private List<CarritoItem> Items
         {
-            get { return Session[SessionKey] as List<CarritoItem> ?? new List<CarritoItem>(); }
-            set { Session[SessionKey] = value; }
+            get
+            {
+                return Session[SessionKey] as List<CarritoItem>
+                    ?? new List<CarritoItem>();
+            }
+            set
+            {
+                Session[SessionKey] = value;
+            }
         }
 
+        // Mostrar la p�gina del carrito.
         [HttpGet]
         public ActionResult Index()
         {
@@ -31,6 +39,7 @@ namespace ECO_Rutas_Grupo_1.Controllers
             return Json(Items, JsonRequestBehavior.AllowGet);
         }
 
+        // Agregar una salida al carrito.
         [HttpPost]
         [ValidateAntiForgeryToken]
         public ActionResult Agregar(int salidaId, int cantidadPasajeros)
