@@ -1,0 +1,388 @@
+@* Persona 1: Web API y Dashboard - Vista del Dashboard con gráficos asincronos *@
+@{
+    ViewBag.Title = "Dashboard Administrativo";
+    Layout = "~/Views/Shared/_Layout.cshtml";
+}
+
+<div class="container-fluid mt-4 mb-4">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <h1 class="h3">Dashboard Administrativo</h1>
+        <small class="text-muted">Última actualización: <span id="lastUpdate">-</span></small>
+    </div>
+
+    <!-- Fila de Estadísticas Principales -->
+    <div class="row g-3 mb-4">
+        <div class="col-md-3">
+            <div class="card border-left-primary shadow h-100 py-2">
+                <div class="card-body">
+                    <div class="text-primary text-uppercase mb-1">
+                        <small class="font-weight-bold">Total Reservas</small>
+                    </div>
+                    <div class="h3 mb-0" id="totalReservas">-</div>
+                    <small class="text-muted">Este mes: <span id="reservasEsteMes">-</span></small>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-md-3">
+            <div class="card border-left-success shadow h-100 py-2">
+                <div class="card-body">
+                    <div class="text-success text-uppercase mb-1">
+                        <small class="font-weight-bold">Ingresos Totales</small>
+                    </div>
+                    <div class="h3 mb-0" id="totalIngresos">?-</div>
+                    <small class="text-muted">Este mes: <span id="ingresosEsteMes">?-</span></small>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-md-3">
+            <div class="card border-left-info shadow h-100 py-2">
+                <div class="card-body">
+                    <div class="text-info text-uppercase mb-1">
+                        <small class="font-weight-bold">Salidas Activas</small>
+                    </div>
+                    <div class="h3 mb-0" id="salidasActivas">-</div>
+                    <small class="text-muted">Total: <span id="totalSalidas">-</span></small>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-md-3">
+            <div class="card border-left-warning shadow h-100 py-2">
+                <div class="card-body">
+                    <div class="text-warning text-uppercase mb-1">
+                        <small class="font-weight-bold">Calificación Promedio</small>
+                    </div>
+                    <div class="h3 mb-0" id="calificacionPromedio">-</div>
+                    <small class="text-muted">Reseñas: <span id="totalResenas">-</span></small>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Fila de Gráficos -->
+    <div class="row g-3 mb-4">
+        <!-- Gráfico de Reservas por Día -->
+        <div class="col-lg-6">
+            <div class="card shadow mb-4">
+                <div class="card-header py-3">
+                    <h6 class="m-0 font-weight-bold text-primary">Reservas - Últimos 7 Días</h6>
+                </div>
+                <div class="card-body">
+                    <div class="chart-area" style="position: relative; height: 300px;">
+                        <canvas id="graficoReservasPorDia"></canvas>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Gráfico de Calificaciones -->
+        <div class="col-lg-6">
+            <div class="card shadow mb-4">
+                <div class="card-header py-3">
+                    <h6 class="m-0 font-weight-bold text-primary">Distribución de Calificaciones</h6>
+                </div>
+                <div class="card-body">
+                    <div class="chart-area" style="position: relative; height: 300px;">
+                        <canvas id="graficoCalificaciones"></canvas>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Fila de más Gráficos -->
+    <div class="row g-3 mb-4">
+        <!-- Gráfico de Ingresos por Mes -->
+        <div class="col-lg-8">
+            <div class="card shadow mb-4">
+                <div class="card-header py-3">
+                    <h6 class="m-0 font-weight-bold text-primary">Ingresos - Últimos 12 Meses</h6>
+                </div>
+                <div class="card-body">
+                    <div class="chart-area" style="position: relative; height: 350px;">
+                        <canvas id="graficoIngresosPorMes"></canvas>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Tours Más Reservados -->
+        <div class="col-lg-4">
+            <div class="card shadow mb-4">
+                <div class="card-header py-3">
+                    <h6 class="m-0 font-weight-bold text-primary">Tours Más Reservados</h6>
+                </div>
+                <div class="card-body" style="max-height: 400px; overflow-y: auto;">
+                    <table class="table table-sm table-hover" id="tablaToursMasReservados">
+                        <thead>
+                            <tr>
+                                <th>Tour</th>
+                                <th>Pasajeros</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr><td colspan="2" class="text-center text-muted">Cargando...</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <!-- Chart.js Library -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@3.9.1/dist/chart.min.js"></script>
+
+    <script>
+        // Configuración de colores
+        const colores = {
+            primario: 'rgb(75, 192, 192)',
+            exito: 'rgb(75, 192, 75)',
+            peligro: 'rgb(255, 99, 132)',
+            advertencia: 'rgb(255, 159, 64)',
+            info: 'rgb(54, 162, 235)'
+        };
+
+        const colorCalificaciones = [
+            'rgb(255, 99, 132)',   // 1 estrella - Rojo
+            'rgb(255, 159, 64)',   // 2 estrellas - Naranja
+            'rgb(255, 193, 7)',    // 3 estrellas - Amarillo
+            'rgb(76, 175, 80)',    // 4 estrellas - Verde claro
+            'rgb(4, 128, 0)'       // 5 estrellas - Verde oscuro
+        ];
+
+        // Variables globales para los gráficos
+        let chartReservasPorDia;
+        let chartIngresosPorMes;
+        let chartCalificaciones;
+
+        // Función para cargar datos del dashboard
+        async function cargarDashboard() {
+            try {
+                // Cargar estadísticas
+                const responseEstadisticas = await fetch('/api/dashboard/estadisticas');
+                const dataEstadisticas = await responseEstadisticas.json();
+
+                if (dataEstadisticas.ok) {
+                    actualizarEstadisticas(dataEstadisticas.data);
+                }
+
+                // Cargar gráfico de reservas por día
+                const responseReservas = await fetch('/api/dashboard/reservas-por-dia');
+                const dataReservas = await responseReservas.json();
+
+                if (dataReservas.ok) {
+                    actualizarGraficoReservasPorDia(dataReservas.data);
+                }
+
+                // Cargar gráfico de ingresos por mes
+                const responseIngresos = await fetch('/api/dashboard/ingresos-por-mes');
+                const dataIngresos = await responseIngresos.json();
+
+                if (dataIngresos.ok) {
+                    actualizarGraficoIngresosPorMes(dataIngresos.data);
+                }
+
+                // Cargar gráfico de calificaciones
+                const responseCalificaciones = await fetch('/api/dashboard/calificaciones');
+                const dataCalificaciones = await responseCalificaciones.json();
+
+                if (dataCalificaciones.ok) {
+                    actualizarGraficoCalificaciones(dataCalificaciones.data);
+                }
+
+                // Cargar tours más reservados
+                const responseTours = await fetch('/api/dashboard/tours-mas-reservados?top=5');
+                const dataTours = await responseTours.json();
+
+                if (dataTours.ok) {
+                    actualizarToursMasReservados(dataTours.data);
+                }
+
+                // Actualizar timestamp
+                document.getElementById('lastUpdate').textContent = new Date().toLocaleString('es-CR');
+
+            } catch (error) {
+                console.error('Error cargando dashboard:', error);
+            }
+        }
+
+        // Actualizar estadísticas principales
+        function actualizarEstadisticas(data) {
+            document.getElementById('totalReservas').textContent = data.totalReservas;
+            document.getElementById('reservasEsteMes').textContent = data.totalReservasUltimoMes;
+            document.getElementById('totalIngresos').textContent = '?' + formatearNumero(data.totalIngresos);
+            document.getElementById('ingresosEsteMes').textContent = '?' + formatearNumero(data.ingresosUltimoMes);
+            document.getElementById('salidasActivas').textContent = data.salidasActivas;
+            document.getElementById('totalSalidas').textContent = data.totalSalidas;
+            document.getElementById('calificacionPromedio').textContent = data.calificacionPromedio.toFixed(1) + ' ?';
+            document.getElementById('totalResenas').textContent = data.totalResenasPublicadas + '/' + data.totalResenas;
+        }
+
+        // Actualizar gráfico de reservas por día
+        function actualizarGraficoReservasPorDia(data) {
+            const ctx = document.getElementById('graficoReservasPorDia').getContext('2d');
+
+            if (chartReservasPorDia) {
+                chartReservasPorDia.destroy();
+            }
+
+            chartReservasPorDia = new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: data.map(d => d.dia),
+                    datasets: [{
+                        label: 'Reservas',
+                        data: data.map(d => d.cantidad),
+                        borderColor: colores.primario,
+                        backgroundColor: 'rgba(75, 192, 192, 0.1)',
+                        borderWidth: 2,
+                        fill: true,
+                        tension: 0.4
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: {
+                            display: false
+                        }
+                    },
+                    scales: {
+                        y: {
+                            beginAtZero: true,
+                            ticks: {
+                                stepSize: 1
+                            }
+                        }
+                    }
+                }
+            });
+        }
+
+        // Actualizar gráfico de ingresos por mes
+        function actualizarGraficoIngresosPorMes(data) {
+            const ctx = document.getElementById('graficoIngresosPorMes').getContext('2d');
+
+            if (chartIngresosPorMes) {
+                chartIngresosPorMes.destroy();
+            }
+
+            chartIngresosPorMes = new Chart(ctx, {
+                type: 'bar',
+                data: {
+                    labels: data.map(d => d.mes),
+                    datasets: [{
+                        label: 'Ingresos (?)',
+                        data: data.map(d => d.ingresos),
+                        backgroundColor: colores.exito,
+                        borderColor: 'rgb(75, 192, 75)',
+                        borderWidth: 1
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: {
+                            display: false
+                        }
+                    },
+                    scales: {
+                        y: {
+                            beginAtZero: true
+                        }
+                    }
+                }
+            });
+        }
+
+        // Actualizar gráfico de calificaciones
+        function actualizarGraficoCalificaciones(data) {
+            const ctx = document.getElementById('graficoCalificaciones').getContext('2d');
+
+            if (chartCalificaciones) {
+                chartCalificaciones.destroy();
+            }
+
+            chartCalificaciones = new Chart(ctx, {
+                type: 'doughnut',
+                data: {
+                    labels: data.map(d => d.calificacion + ' ?'),
+                    datasets: [{
+                        data: data.map(d => d.cantidad),
+                        backgroundColor: colorCalificaciones
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: {
+                            position: 'bottom'
+                        }
+                    }
+                }
+            });
+        }
+
+        // Actualizar tabla de tours más reservados
+        function actualizarToursMasReservados(data) {
+            const tbody = document.querySelector('#tablaToursMasReservados tbody');
+            tbody.innerHTML = '';
+
+            if (data.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="2" class="text-center text-muted">Sin datos</td></tr>';
+                return;
+            }
+
+            data.forEach(tour => {
+                const fila = document.createElement('tr');
+                fila.innerHTML = `
+                    <td><small>${tour.nombreTour}</small></td>
+                    <td><small><strong>${tour.totalPasajeros}</strong></small></td>
+                `;
+                tbody.appendChild(fila);
+            });
+        }
+
+        // Función auxiliar para formatear números
+        function formatearNumero(num) {
+            return new Intl.NumberFormat('es-CR', {
+                minimumFractionDigits: 0,
+                maximumFractionDigits: 0
+            }).format(num);
+        }
+
+        // Cargar dashboard cuando el documento esté listo
+        document.addEventListener('DOMContentLoaded', () => {
+            cargarDashboard();
+
+            // Recargar cada 5 minutos
+            setInterval(cargarDashboard, 5 * 60 * 1000);
+        });
+    </script>
+
+    <style>
+        .border-left-primary {
+            border-left: 4px solid rgb(75, 192, 192) !important;
+        }
+        .border-left-success {
+            border-left: 4px solid rgb(75, 192, 75) !important;
+        }
+        .border-left-info {
+            border-left: 4px solid rgb(54, 162, 235) !important;
+        }
+        .border-left-warning {
+            border-left: 4px solid rgb(255, 193, 7) !important;
+        }
+        .text-primary { color: rgb(75, 192, 192) !important; }
+        .text-success { color: rgb(75, 192, 75) !important; }
+        .text-info { color: rgb(54, 162, 235) !important; }
+        .text-warning { color: rgb(255, 193, 7) !important; }
+    </style>
+}

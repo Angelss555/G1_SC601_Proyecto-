@@ -1,0 +1,260 @@
+/*
+ * GUÍA DE CONFIGURACIÓN DE RUTAS - Dashboard y APIs
+ * Para: Persona 1 – Web API y Dashboard
+ */
+
+// En _Layout.cshtml o navegación, agregar enlace al Dashboard:
+<li class="nav-item">
+    @if (User.IsInRole("Admin"))
+    {
+        <a class="nav-link" href="@Url.Action("Index", "Dashboard")">?? Dashboard</a>
+    }
+</li>
+
+// En Web.config, si se requiere CORS (opcional para desarrollo):
+<configuration>
+    <system.webServer>
+        <httpProtocol>
+            <customHeaders>
+                <add name="Access-Control-Allow-Origin" value="*" />
+                <add name="Access-Control-Allow-Methods" value="GET, PUT, POST, DELETE, OPTIONS" />
+                <add name="Access-Control-Allow-Headers" value="Content-Type, Authorization" />
+            </customHeaders>
+        </httpProtocol>
+    </system.webServer>
+</configuration>
+
+// En BundleConfig.cs, agregar Bundle para Dashboard (opcional):
+bundles.Add(new ScriptBundle("~/bundles/dashboard").Include(
+    "~/Scripts/jquery-{version}.js",
+    "~/Scripts/chart.min.js" // Ya incluido en View como CDN
+));
+
+bundles.Add(new StyleBundle("~/Content/dashboard").Include(
+    "~/Content/bootstrap.css"
+));
+
+// URLS de los Endpoints Implementados:
+
+// === RESEÑAS ===
+GET    /api/resenas                    - Listar todas (públicas)
+GET    /api/resenas?tourId=1           - Filtrar por tour
+GET    /api/resenas/5                  - Obtener una reseña
+POST   /api/resenas                    - Crear nueva
+       Body: { tourId: 1, calificacion: 5, comentario: "..." }
+PUT    /api/resenas/5?publicada=true   - Moderar (Admin)
+
+// === RESERVAS ===
+GET    /api/reservas                   - Listar del usuario actual
+GET    /api/reservas/10                - Obtener detalle de reserva
+POST   /api/reservas/confirmar         - Confirmar nueva (ya existía)
+DELETE /api/reservas/10                - Cancelar reserva
+
+// === DASHBOARD (Solo Admin) ===
+GET    /api/dashboard/estadisticas     - Stats principales
+GET    /api/dashboard/reservas-por-dia - Gráfico línea (7 días)
+GET    /api/dashboard/ingresos-por-mes - Gráfico barras (12 meses)
+GET    /api/dashboard/calificaciones   - Gráfico dona
+GET    /api/dashboard/tours-mas-reservados - Top 5 tours
+
+// === DASHBOARD VIEW ===
+GET    /Dashboard                      - Vista principal (Admin)
+
+// EJEMPLOS DE USO:
+
+// 1. Crear una reseña
+async function crearResena() {
+    const response = await fetch('/api/resenas', {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/x-www-form-urlencoded'
+        },
+        body: new URLSearchParams({
+            tourId: 1,
+            calificacion: 5,
+            comentario: 'Excelente tour, muy recomendado'
+        })
+    });
+    const data = await response.json();
+    console.log(data); // { ok: true, resenaId: 1 }
+}
+
+// 2. Obtener reseñas de un tour
+async function obtenerResenas(tourId) {
+    const response = await fetch(`/api/resenas?tourId=${tourId}`);
+    const data = await response.json();
+    if (data.ok) {
+        data.data.forEach(resena => {
+            console.log(`${resena.UsuarioNombre}: ${resena.Calificacion}? - ${resena.Comentario}`);
+        });
+    }
+}
+
+// 3. Moderar reseña (Admin)
+async function publicarResena(resenaId) {
+    const response = await fetch(`/api/resenas/${resenaId}?publicada=true`, {
+        method: 'PUT'
+    });
+    const data = await response.json();
+    console.log(data); // { ok: true, ... }
+}
+
+// 4. Obtener reservas del usuario
+async function obtenerMisReservas() {
+    const response = await fetch('/api/reservas');
+    const data = await response.json();
+    if (data.ok) {
+        console.log(`Tienes ${data.data.length} reservas`);
+        data.data.forEach(r => {
+            console.log(`Reserva #${r.reservaId}: ${r.totalPasajeros} pasajeros - ?${r.monto}`);
+        });
+    }
+}
+
+// 5. Cancelar una reserva
+async function cancelarReserva(reservaId) {
+    const response = await fetch(`/api/reservas/${reservaId}`, {
+        method: 'DELETE'
+    });
+    const data = await response.json();
+    if (data.ok) {
+        console.log('Reserva cancelada correctamente');
+    } else {
+        console.error('Error:', data.mensaje);
+    }
+}
+
+// 6. Cargar datos del Dashboard (ya se hace automático)
+async function cargarDashboard() {
+    // Estadísticas
+    let res = await fetch('/api/dashboard/estadisticas');
+    let stats = await res.json();
+
+    // Gráficos
+    res = await fetch('/api/dashboard/reservas-por-dia');
+    let reservas = await res.json();
+
+    res = await fetch('/api/dashboard/ingresos-por-mes');
+    let ingresos = await res.json();
+
+    res = await fetch('/api/dashboard/calificaciones');
+    let calificaciones = await res.json();
+
+    res = await fetch('/api/dashboard/tours-mas-reservados');
+    let tours = await res.json();
+
+    console.log('Dashboard cargado:', {stats, reservas, ingresos, calificaciones, tours});
+}
+
+// ESTRUCTURA DE RESPUESTAS:
+
+// GET /api/resenas
+{
+  "ok": true,
+  "data": [
+    {
+      "resenaId": 1,
+      "tourId": 1,
+      "calificacion": 5,
+      "comentario": "Excelente",
+      "fecha": "2024-11-04T10:30:00",
+      "usuarioNombre": "juan_user"
+    }
+  ]
+}
+
+// GET /api/reservas
+{
+  "ok": true,
+  "data": [
+    {
+      "reservaId": 1,
+      "fechaReserva": "2024-11-04T10:00:00",
+      "totalDetalles": 1,
+      "totalPasajeros": 2,
+      "monto": 50000
+    }
+  ]
+}
+
+// GET /api/dashboard/estadisticas
+{
+  "ok": true,
+  "data": {
+    "totalReservas": 100,
+    "totalReservasUltimoMes": 15,
+    "totalIngresos": 5000000,
+    "ingresosUltimoMes": 750000,
+    "totalSalidas": 50,
+    "salidasActivas": 12,
+    "totalUsuarios": 200,
+    "totalResenas": 150,
+    "totalResenasPublicadas": 140,
+    "calificacionPromedio": 4.5,
+    "fechaActualizacion": "2024-11-04T15:30:00"
+  }
+}
+
+// GET /api/dashboard/reservas-por-dia
+{
+  "ok": true,
+  "data": [
+    {
+      "fecha": "2024-11-04",
+      "dia": "lunes",
+      "cantidad": 5
+    }
+  ]
+}
+
+// CONFIGURACIÓN RECOMENDADA EN GLOBAL.asax.cs:
+
+public class RouteConfig
+{
+    public static void RegisterRoutes(RouteCollection routes)
+    {
+        routes.IgnoreRoute("{resource}.axd/{*pathInfo}");
+
+        // API Routes
+        routes.MapRoute(
+            name: "API_Default",
+            url: "api/{controller}/{action}/{id}",
+            defaults: new { id = UrlParameter.Optional }
+        );
+
+        // MVC Routes
+        routes.MapRoute(
+            name: "Default",
+            url: "{controller}/{action}/{id}",
+            defaults: new { controller = "Home", action = "Index", id = UrlParameter.Optional }
+        );
+    }
+}
+
+// REQUERIMIENTOS DE NuGet (ya están instalados):
+// - EntityFramework >= 6.4.4
+// - Microsoft.AspNet.Identity.EntityFramework >= 2.2.4
+// - Verificar que Chart.js está disponible (se carga vía CDN en la vista)
+
+// TESTING CON POSTMAN:
+
+// 1. GET /api/resenas
+   Headers: Accept: application/json
+
+// 2. POST /api/resenas
+   Headers: Content-Type: application/x-www-form-urlencoded
+   Body: tourId=1&calificacion=5&comentario=Test
+
+// 3. PUT /api/resenas/1?publicada=true
+   Headers: Accept: application/json
+
+// 4. DELETE /api/reservas/1
+   Headers: Accept: application/json
+
+// NOTAS IMPORTANTES:
+// - Todos los endpoints [Authorize] requieren usuario autenticado
+// - Los endpoints de Admin requieren rol "Admin"
+// - Las respuestas JSON siempre incluyen "ok": true/false
+// - En caso de error, se retorna statusCode y mensaje descriptivo
+// - El Dashboard se auto-actualiza cada 5 minutos
+// - Los gráficos están integrados con Chart.js v3.9.1

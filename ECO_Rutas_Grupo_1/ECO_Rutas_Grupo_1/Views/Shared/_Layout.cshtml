@@ -17,11 +17,6 @@
         <nav class="navbar navbar-expand-lg navbar-dark ecorutas-navbar" aria-label="Navegación principal">
             <div class="container">
                 @Html.ActionLink("EcoRutas", "Index", "Home", new { area = "" }, new { @class = "navbar-brand ecorutas-brand" })
-
-                <a class="navbar-brand ecorutas-brand" href="@Url.Action("Index", "Home")">
-                    <img src="~/Content/imagenes/tu-logo.png" alt="EcoRutas Logo" height="30" />
-                </a>
-
                 <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navegacionPrincipal"
                         aria-controls="navegacionPrincipal" aria-expanded="false" aria-label="Mostrar u ocultar navegación">
                     <span class="navbar-toggler-icon"></span>
@@ -48,6 +43,9 @@
                             <li class="nav-item">
                                 @Html.ActionLink("Usuarios", "Index", "Usuarios", new { area = "" }, new { @class = "nav-link" })
                             </li>
+                            <li class="nav-item">
+                                @Html.ActionLink("Dashboard", "Index", "Dashboard", new { area = "" }, new { @class = "nav-link" })
+                            </li>
                         }
 
                         @* Enlaces para asociados *@
@@ -69,7 +67,12 @@
                                 @Html.ActionLink("Mis salidas", "Index", "Guia", new { area = "" }, new { @class = "nav-link" })
                             </li>
                         }
-
+                        @if (Request.IsAuthenticated && User.IsInRole("Asociado"))
+                        {
+                            <li class="nav-item">
+                                @Html.ActionLink("Carrito", "Index", "Carrito", new { area = "" }, new { @class = "nav-link" })
+                            </li>
+                        }
                     </ul>
 
                     @Html.Partial("_LoginPartial")
@@ -90,8 +93,15 @@
         </div>
     </footer>
 
+    @* Persona 3: token antifalsificación (CSRF) que eco-api.js envía en cada POST/PUT/DELETE *@
+    <form id="eco-antiforgery" class="d-none" aria-hidden="true">@Html.AntiForgeryToken()</form>
+
+    @* Persona 3: contenedor donde eco-api.js muestra los mensajes (Bootstrap 5 Toasts) *@
+    <div id="eco-toasts" class="toast-container position-fixed bottom-0 end-0 p-3" style="z-index: 1090;"></div>
+
     @Scripts.Render("~/bundles/jquery")
     @Scripts.Render("~/bundles/bootstrap")
+    @Scripts.Render("~/bundles/ecoapi")
     @RenderSection("scripts", required: false)
 </body>
 </html>

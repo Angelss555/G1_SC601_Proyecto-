@@ -1,189 +1,79 @@
-﻿
+@model System.Collections.Generic.IList<EcoRutas.Service.Models.CarritoItem>
 @{
     ViewBag.Title = "Mi carrito";
 }
 
-<h2>Mi carrito de reservas</h2>
+<section class="mb-4">
+    <h1>Mi carrito</h1>
+    <p class="text-muted">Revisa las salidas y la cantidad de pasajeros antes de continuar.</p>
+</section>
 
-<hr />
-
-<div id="mensajeCarrito"></div>
-
-<div id="contenidoCarrito">
-    <p>Cargando carrito...</p>
+<div class="card shadow-sm mb-4">
+    <div class="card-body">
+        <h2 class="h5">Agregar una salida</h2>
+        <p class="text-muted">Mientras se conecta el catálogo, puedes agregar una salida usando su número.</p>
+        @using (Html.BeginForm("Agregar", "Carrito", FormMethod.Post, new { @class = "row g-3 align-items-end" }))
+        {
+            @Html.AntiForgeryToken()
+            <div class="col-sm-5 col-md-4">
+                <label class="form-label" for="salidaId">Número de salida</label>
+                <input class="form-control" id="salidaId" name="salidaId" type="number" min="1" required />
+            </div>
+            <div class="col-sm-4 col-md-3">
+                <label class="form-label" for="cantidadPasajerosAgregar">Pasajeros</label>
+                <input class="form-control" id="cantidadPasajerosAgregar" name="cantidadPasajeros" type="number" min="1" max="6" value="1" required />
+            </div>
+            <div class="col-sm-3">
+                <button type="submit" class="btn btn-success">Agregar</button>
+            </div>
+        }
+    </div>
 </div>
 
-<p>
-    @Html.ActionLink(
-            "Volver al catálogo",
-            "Index",
-            "Catalogo",
-            null,
-            new { @class = "btn btn-default" }
-        )
-</p>
-
-@section scripts {
-    <script>
-        const urlCarrito = '@Url.Action("Listar", "Carrito")';
-        const urlModificar = '@Url.Action("Modificar", "Carrito")';
-        const urlEliminar = '@Url.Action("Eliminar", "Carrito")';
-        const urlReservas = '@Url.Action("Index", "Reservas")';
-
-        async function cargarCarrito() {
-            const contenedor = document.getElementById("contenidoCarrito");
-
-            try {
-                const respuesta = await fetch(urlCarrito);
-
-                if (!respuesta.ok) {
-                    throw new Error("No se pudo cargar el carrito.");
+@if (Model == null || Model.Count == 0)
+{
+    <div class="alert alert-info" role="status">Tu carrito está vacío. Agrega una salida para comenzar.</div>
+}
+else
+{
+    <div class="table-responsive">
+        <table class="table table-striped align-middle">
+            <thead>
+                <tr>
+                    <th scope="col">Salida</th>
+                    <th scope="col">Pasajeros</th>
+                    <th scope="col">Acciones</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var item in Model)
+                {
+                    <tr>
+                        <td>Salida #@item.SalidaId</td>
+                        <td>
+                            @using (Html.BeginForm("Modificar", "Carrito", FormMethod.Post, new { @class = "d-flex gap-2 align-items-center" }))
+                            {
+                                @Html.AntiForgeryToken()
+                                @Html.Hidden("id", item.SalidaId)
+                                <input class="form-control" style="max-width: 6rem" name="cantidadPasajeros" type="number" min="1" max="6" value="@item.CantidadPasajeros" aria-label="Cantidad de pasajeros para salida @item.SalidaId" required />
+                                <button type="submit" class="btn btn-outline-success btn-sm">Actualizar</button>
+                            }
+                        </td>
+                        <td>
+                            @using (Html.BeginForm("Eliminar", "Carrito", FormMethod.Post, new { @class = "d-inline" }))
+                            {
+                                @Html.AntiForgeryToken()
+                                @Html.Hidden("id", item.SalidaId)
+                                <button type="submit" class="btn btn-outline-danger btn-sm">Quitar</button>
+                            }
+                        </td>
+                    </tr>
                 }
+            </tbody>
+        </table>
+    </div>
 
-                const items = await respuesta.json();
-
-                if (!items || items.length === 0) {
-                    contenedor.innerHTML =
-                        '<div class="alert alert-info">Tu carrito está vacío.</div>';
-                    return;
-                }
-
-                let html = `
-                    <table class="table table-bordered table-striped">
-                        <thead>
-                            <tr>
-                                <th>Salida</th>
-                                <th>Pasajeros</th>
-                                <th>Acciones</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                `;
-
-                items.forEach(function (item) {
-                    html += `
-                        <tr>
-                            <td>Salida #${item.SalidaId}</td>
-                            <td>
-                                <input type="number"
-                                       min="1"
-                                       max="6"
-                                       value="${item.CantidadPasajeros}"
-                                       class="form-control cantidad"
-                                       style="width:90px;"
-                                       id="cantidad-${item.SalidaId}" />
-                            </td>
-                            <td>
-                                <button class="btn btn-success"
-                                        onclick="modificarItem(${item.SalidaId})">
-                                    Actualizar
-                                </button>
-
-                                <button class="btn btn-danger"
-                                        onclick="eliminarItem(${item.SalidaId})">
-                                    Eliminar
-                                </button>
-                            </td>
-                        </tr>
-                    `;
-                });
-
-                html += `
-                        </tbody>
-                    </table>
-
-                    <div class="text-right" style="margin-top:20px;">
-                        <a href="${urlReservas}" class="btn btn-primary btn-lg">
-                            Continuar con la reserva
-                        </a>
-                    </div>
-                `;
-
-                contenedor.innerHTML = html;
-            }
-            catch (error) {
-                contenedor.innerHTML =
-                    '<div class="alert alert-danger">' + error.message + '</div>';
-            }
-        }
-
-        async function modificarItem(salidaId) {
-            const cantidad = document.getElementById(
-                "cantidad-" + salidaId
-            ).value;
-
-            if (cantidad < 1 || cantidad > 6) {
-                mostrarMensaje(
-                    "La cantidad debe estar entre 1 y 6.",
-                    "danger"
-                );
-                return;
-            }
-
-            try {
-                const respuesta = await fetch(urlModificar, {
-                    method: "PUT",
-                    headers: {
-                        "Content-Type": "application/x-www-form-urlencoded"
-                    },
-                    body: new URLSearchParams({
-                        id: salidaId,
-                        cantidadPasajeros: cantidad
-                    })
-                });
-
-                if (!respuesta.ok) {
-                    throw new Error(await respuesta.text());
-                }
-
-                mostrarMensaje(
-                    "Cantidad actualizada correctamente.",
-                    "success"
-                );
-
-                await cargarCarrito();
-            }
-            catch (error) {
-                mostrarMensaje(error.message, "danger");
-            }
-        }
-
-        async function eliminarItem(salidaId) {
-            if (!confirm("¿Deseas eliminar esta salida del carrito?")) {
-                return;
-            }
-
-            try {
-                const respuesta = await fetch(
-                    urlEliminar + "?id=" + salidaId,
-                    {
-                        method: "DELETE"
-                    }
-                );
-
-                if (!respuesta.ok) {
-                    throw new Error(await respuesta.text());
-                }
-
-                mostrarMensaje(
-                    "Salida eliminada del carrito.",
-                    "success"
-                );
-
-                await cargarCarrito();
-            }
-            catch (error) {
-                mostrarMensaje(error.message, "danger");
-            }
-        }
-
-        function mostrarMensaje(mensaje, tipo) {
-            const elemento = document.getElementById("mensajeCarrito");
-
-            elemento.className = "alert alert-" + tipo;
-            elemento.textContent = mensaje;
-        }
-
-        cargarCarrito();
-    </script>
+    <div class="d-flex justify-content-end">
+        @Html.ActionLink("Continuar con la reserva", "Confirmar", "Reservas", null, new { @class = "btn btn-success" })
+    </div>
 }

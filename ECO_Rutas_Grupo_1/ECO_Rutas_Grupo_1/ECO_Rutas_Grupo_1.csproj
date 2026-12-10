@@ -1,4 +1,4 @@
-﻿<?xml version="1.0" encoding="utf-8"?>
+<?xml version="1.0" encoding="utf-8"?>
 <Project ToolsVersion="15.0" DefaultTargets="Build" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
   <Import Project="..\packages\Microsoft.CodeDom.Providers.DotNetCompilerPlatform.2.0.1\build\net46\Microsoft.CodeDom.Providers.DotNetCompilerPlatform.props" Condition="Exists('..\packages\Microsoft.CodeDom.Providers.DotNetCompilerPlatform.2.0.1\build\net46\Microsoft.CodeDom.Providers.DotNetCompilerPlatform.props')" />
   <Import Project="..\packages\EntityFramework.6.4.4\build\EntityFramework.props" Condition="Exists('..\packages\EntityFramework.6.4.4\build\EntityFramework.props')" />
@@ -183,6 +183,18 @@
     <Compile Include="App_Start\RouteConfig.cs" />
     <Compile Include="App_Start\Startup.Auth.cs" />
     <Compile Include="Controllers\AccountController.cs" />
+    <Compile Include="Controllers\Api\ApiNoEncontradoController.cs" />
+    <Compile Include="Controllers\Api\DashboardApiController.cs" />
+    <Compile Include="Controllers\Api\GuiaApiController.cs" />
+    <Compile Include="Controllers\Api\ResenasApiController.cs" />
+    <Compile Include="Controllers\Api\ReservasApiController.cs" />
+    <Compile Include="Controllers\DashboardController.cs" />
+    <Compile Include="Seguridad\ApiAuthorizeAttribute.cs" />
+    <Compile Include="Seguridad\ApiControllerBase.cs" />
+    <Compile Include="Seguridad\ApiManejoErroresAttribute.cs" />
+    <Compile Include="Seguridad\ApiRespuesta.cs" />
+    <Compile Include="Seguridad\ApiValidarAntiForgeryAttribute.cs" />
+    <Compile Include="Seguridad\SolicitudApi.cs" />
     <Compile Include="Controllers\CarritoController.cs" />
     <Compile Include="Controllers\CatalogoController.cs" />
     <Compile Include="Controllers\GuiaController.cs" />
@@ -200,6 +212,8 @@
     <Compile Include="Models\ManageViewModels.cs" />
     <Compile Include="Properties\AssemblyInfo.cs" />
     <Content Include="Scripts\eco-confirmacion.js" />
+    <Content Include="Scripts\eco-api.js" />
+    <Content Include="Views\Dashboard\Index.cshtml" />
     <Compile Include="Startup.cs" />
   </ItemGroup>
   <ItemGroup>
@@ -254,6 +268,8 @@
     <Content Include="Views\Home\About.cshtml" />
     <Content Include="Views\Home\Contact.cshtml" />
     <Content Include="Views\Home\Index.cshtml" />
+    <Content Include="Views\Carrito\Index.cshtml" />
+    <Content Include="Views\Reservas\Confirmar.cshtml" />
     <Content Include="Views\Account\_ExternalLoginsListPartial.cshtml" />
     <Content Include="Views\Account\ConfirmEmail.cshtml" />
     <Content Include="Views\Account\ExternalLoginConfirmation.cshtml" />

@@ -29,6 +29,14 @@ namespace ECO_Rutas_Grupo_1
                 LoginPath = new PathString("/Account/Login"),
                 Provider = new CookieAuthenticationProvider
                 {
+                    // Persona 3: cuando la solicitud es de la API (o AJAX), NO se redirige al login.
+                    // Se deja pasar el 401 para que JavaScript sepa que la sesión no existe o expiró.
+                    // Si se redirige, fetch sigue la redirección y recibe el HTML del login con código 200.
+                    OnApplyRedirect = contexto =>
+                    {
+                        if (!ECO_Rutas_Grupo_1.Seguridad.SolicitudApi.EsApi(contexto.Request))
+                            contexto.Response.Redirect(contexto.RedirectUri);
+                    },
                     // Permite a la aplicación validar la marca de seguridad cuando el usuario inicia sesión.
                     // Es una característica de seguridad que se usa cuando se cambia una contraseña o se agrega un inicio de sesión externo a la cuenta.  
                     OnValidateIdentity = SecurityStampValidator.OnValidateIdentity<ApplicationUserManager, ApplicationUser>(

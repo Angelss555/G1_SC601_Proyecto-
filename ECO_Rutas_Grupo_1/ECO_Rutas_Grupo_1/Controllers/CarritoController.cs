@@ -1,5 +1,3 @@
-
-using System;
 using System.Collections.Generic;
 using System.Data.Entity;
 using System.Linq;
@@ -7,11 +5,10 @@ using System.Web.Mvc;
 using EcoRutas.Data.Entities;
 using EcoRutas.Repository;
 using EcoRutas.Service.Models;
-// Ángel Felipe Rodríguez Vargas
 
 namespace ECO_Rutas_Grupo_1.Controllers
 {
-    // Controlador que maneja las operaciones del carrito de compras.
+    [Authorize(Roles = ApplicationRoleNames.Asociado)]
     public class CarritoController : Controller
     {
         private const string SessionKey = "EcoRutas.Carrito";
@@ -29,103 +26,78 @@ namespace ECO_Rutas_Grupo_1.Controllers
             }
         }
 
-        // Mostrar la página del carrito.
+        // Mostrar la pï¿½gina del carrito.
         [HttpGet]
         public ActionResult Index()
         {
-            return View();
+            return View(Items);
         }
 
-        // Consultar los artículos del carrito.
         [HttpGet]
-        public JsonResult Listar()
+        public JsonResult Datos()
         {
             return Json(Items, JsonRequestBehavior.AllowGet);
         }
 
         // Agregar una salida al carrito.
         [HttpPost]
+        [ValidateAntiForgeryToken]
         public ActionResult Agregar(int salidaId, int cantidadPasajeros)
         {
-            if (cantidadPasajeros < 1 || cantidadPasajeros > 6)
-                return new HttpStatusCodeResult(
-                    400,
-                    "La cantidad debe estar entre 1 y 6."
-                );
+            if (salidaId <= 0 || cantidadPasajeros < 1 || cantidadPasajeros > 6)
+                return new HttpStatusCodeResult(400, "Indique una salida y entre 1 y 6 pasajeros.");
 
             using (var unitOfWork = new EfUnitOfWork())
             {
                 var salida = unitOfWork.Repository<Salida>().Query()
-                    .Include(s => s.Tour)
-                    .SingleOrDefault(s => s.SalidaId == salidaId);
+                    .Include(salidaRecord => salidaRecord.Tour)
+                    .SingleOrDefault(salidaRecord => salidaRecord.SalidaId == salidaId);
 
-                if (salida == null ||
-                    salida.EstadoId != Estado.ActivoId ||
-                    salida.Tour == null ||
-                    salida.Tour.EstadoId != Estado.ActivoId ||
-                    salida.FechaHora <= DateTime.Now ||
-                    salida.CuposDisponibles < cantidadPasajeros ||
-                    salida.ListaCerrada)
-                {
-                    return new HttpStatusCodeResult(
-                        400,
-                        "La salida no está disponible o no tiene suficientes cupos."
-                    );
-                }
+                if (salida == null || salida.EstadoId != Estado.ActivoId ||
+                    salida.Tour == null || salida.Tour.EstadoId != Estado.ActivoId ||
+                    salida.FechaHora <= System.DateTime.Now || salida.ListaCerrada)
+                    return new HttpStatusCodeResult(400, "La salida no esta disponible para agregar.");
+
+                if (salida.CuposDisponibles < cantidadPasajeros)
+                    return new HttpStatusCodeResult(400, "La salida no tiene suficientes cupos disponibles.");
             }
 
             var items = Items;
-            var item = items.SingleOrDefault(i => i.SalidaId == salidaId);
-
+            var item = items.SingleOrDefault(current => current.SalidaId == salidaId);
             if (item == null)
-            {
-                items.Add(new CarritoItem
-                {
-                    SalidaId = salidaId,
-                    CantidadPasajeros = cantidadPasajeros
-                });
-            }
+                items.Add(new CarritoItem { SalidaId = salidaId, CantidadPasajeros = cantidadPasajeros });
             else
-            {
                 item.CantidadPasajeros = cantidadPasajeros;
-            }
 
             Items = items;
-
-            return Json(items);
+            return Request.IsAjaxRequest() ? (ActionResult)Json(items) : RedirectToAction("Index");
         }
 
-        // Modificar la cantidad de pasajeros.
-        [HttpPut]
+        [HttpPost]
+        [ValidateAntiForgeryToken]
         public ActionResult Modificar(int id, int cantidadPasajeros)
         {
             if (cantidadPasajeros < 1 || cantidadPasajeros > 6)
-                return new HttpStatusCodeResult(
-                    400,
-                    "La cantidad debe estar entre 1 y 6."
-                );
+                return new HttpStatusCodeResult(400, "La cantidad debe estar entre 1 y 6.");
 
             var items = Items;
-            var item = items.SingleOrDefault(i => i.SalidaId == id);
-
+            var item = items.SingleOrDefault(current => current.SalidaId == id);
             if (item == null)
                 return HttpNotFound();
 
             item.CantidadPasajeros = cantidadPasajeros;
             Items = items;
-
-            return Json(items);
+            return Request.IsAjaxRequest() ? (ActionResult)Json(items) : RedirectToAction("Index");
         }
 
-        // Eliminar una salida del carrito.
-        [HttpDelete]
+        [HttpPost]
+        [ValidateAntiForgeryToken]
         public ActionResult Eliminar(int id)
         {
             var items = Items;
-            items.RemoveAll(i => i.SalidaId == id);
+            items.RemoveAll(current => current.SalidaId == id);
             Items = items;
-
-            return Json(items);
+            return Request.IsAjaxRequest() ? (ActionResult)Json(items) : RedirectToAction("Index");
         }
     }
 }

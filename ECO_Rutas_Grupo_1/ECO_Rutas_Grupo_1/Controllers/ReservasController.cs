@@ -1,7 +1,9 @@
-
 using System.Collections.Generic;
+using System.Linq;
 using System.Threading.Tasks;
 using System.Web.Mvc;
+using Microsoft.AspNet.Identity;
+using EcoRutas.Data.Entities;
 using EcoRutas.Repository;
 using EcoRutas.Service.Models;
 using EcoRutas.Service.Services;
@@ -9,61 +11,70 @@ using Microsoft.AspNet.Identity;
 
 namespace ECO_Rutas_Grupo_1.Controllers
 {
-    [Authorize(Roles = "Asociado")]
+    [Authorize(Roles = ApplicationRoleNames.Asociado)]
     public class ReservasController : Controller
     {
-        private const string SessionKey = "EcoRutas.Carrito";
-
-        // Mostrar el formulario de confirmación de reserva.
         [HttpGet]
-        public ActionResult Index()
+        public ActionResult Confirmar()
         {
-            var items = Session[SessionKey] as List<CarritoItem>
-                ?? new List<CarritoItem>();
-
-            if (items.Count == 0)
-            {
-                TempData["Mensaje"] = "Tu carrito está vacío.";
+            var items = Session["EcoRutas.Carrito"] as List<CarritoItem>;
+            if (items == null || items.Count == 0)
                 return RedirectToAction("Index", "Carrito");
-            }
 
-            return View(items);
+            var model = new ConfirmarReservaModel
+            {
+                UsuarioId = User.Identity.GetUserId(),
+                Salidas = items.Select(item => new ConfirmarSalidaModel
+                {
+                    SalidaId = item.SalidaId,
+                    Pasajeros = Enumerable.Range(0, item.CantidadPasajeros)
+                        .Select(_ => new PasajeroModel())
+                        .ToList()
+                }).ToList()
+            };
+
+            return View(model);
         }
 
-        // Confirmar la reserva.
         [HttpPost]
         [ValidateAntiForgeryToken]
-        public async Task<ActionResult> Confirmar(
-            ConfirmarReservaModel model)
+        public async Task<ActionResult> Confirmar(ConfirmarReservaModel model)
         {
             if (model == null)
-            {
-                return new HttpStatusCodeResult(
-                    400,
-                    "Datos de reserva inválidos."
-                );
-            }
+                return new HttpStatusCodeResult(400, "Los datos de reserva no son validos.");
 
             model.UsuarioId = User.Identity.GetUserId();
-
-            var result = await new ReservaService(
-                () => new EfUnitOfWork()
-            ).ConfirmarAsync(model);
-
-            if (!result.IsSuccess)
+            ModelState.Remove("UsuarioId");
+            if (!ModelState.IsValid)
             {
-                return new HttpStatusCodeResult(
-                    result.StatusCode,
-                    result.Message
-                );
+                if (Request.IsAjaxRequest())
+                {
+                    Response.StatusCode = 400;
+                    return Json(new { ok = false, mensaje = "Los datos de los pasajeros no son vÃ¡lidos." });
+                }
+                return View(model);
             }
 
-            Session.Remove(SessionKey);
-
-            return Json(new
+            var result = await new ReservaService(() => new EfUnitOfWork()).ConfirmarAsync(model);
+            if (!result.IsSuccess)
             {
-                reservaId = result.ReservaId
-            });
+                if (Request.IsAjaxRequest())
+                {
+                    Response.StatusCode = result.StatusCode;
+                    return Json(new { ok = false, mensaje = result.Message });
+                }
+                ModelState.AddModelError(string.Empty, result.Message);
+                return View(model);
+            }
+
+            Session.Remove("EcoRutas.Carrito");
+            if (Request.IsAjaxRequest())
+            {
+                Response.StatusCode = 201;
+                return Json(new { ok = true, reservaId = result.ReservaId });
+            }
+            TempData["MensajeExito"] = "Reserva confirmada correctamente. Numero: " + result.ReservaId;
+            return RedirectToAction("Index", "Home");
         }
     }
 }
