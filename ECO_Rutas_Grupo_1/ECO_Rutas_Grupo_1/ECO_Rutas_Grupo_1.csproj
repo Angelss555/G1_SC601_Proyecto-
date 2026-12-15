@@ -210,6 +210,7 @@
     <Compile Include="Properties\AssemblyInfo.cs" />
     <Content Include="Scripts\eco-confirmacion.js" />
     <Content Include="Scripts\eco-api.js" />
+    <Content Include="Scripts\guia-asistencia.js" />
     <Content Include="Views\Dashboard\Index.cshtml" />
     <Compile Include="Startup.cs" />
   </ItemGroup>

@@ -1,4 +1,5 @@
 ﻿using System;
+using System.Data.Entity;
 using System.Linq;
 using EcoRutas.Data.Entities;
 
@@ -28,7 +29,10 @@ namespace EcoRutas.Data.Context
                 return;
 
             if (context.Reservas.Any(r => r.UsuarioId == asociado.Id))
+            {
+                AsegurarAsistenciaDemo(context, asociado.Id, tour.TourId);
                 return;
+            }
 
             var salidaPasada = BuscarSalida(context, tour.TourId, DateTime.Today.AddDays(-7).AddHours(9));
             var salidaHoy = BuscarSalida(context, tour.TourId, DateTime.Today.AddHours(9));
@@ -57,6 +61,30 @@ namespace EcoRutas.Data.Context
                 new[] { "José Vargas Quesada", "5-5555-5555" });
 
             context.SaveChanges();
+            AsegurarAsistenciaDemo(context, asociado.Id, tour.TourId);
+        }
+
+        // Estado histórico de demostración: el asociado demo ya asistió a una
+        // salida pasada. Permite probar elegibilidad de reseñas sin reabrir una lista.
+        private static void AsegurarAsistenciaDemo(ApplicationDbContext context, string asociadoId, int tourId)
+        {
+            var candidatos = context.Pases
+                .Include(p => p.DetalleReserva.Salida.Tour)
+                .Where(p => p.DetalleReserva.Reserva.UsuarioId == asociadoId
+                            && p.DetalleReserva.Salida.TourId == tourId
+                            && p.DetalleReserva.EstadoDetalleReservaId != EstadoDetalleReserva.CanceladaId
+                            && !p.Anulado)
+                .OrderBy(p => p.PaseId)
+                .ToList();
+
+            var paseAsistido = candidatos.FirstOrDefault(p =>
+                p.DetalleReserva.Salida.FechaHora.AddMinutes(p.DetalleReserva.Salida.Tour.DuracionMinutos) <= DateTime.Now);
+
+            if (paseAsistido != null && !paseAsistido.Asistio)
+            {
+                paseAsistido.Asistio = true;
+                context.SaveChanges();
+            }
         }
 
         private static Salida BuscarSalida(ApplicationDbContext context, int tourId, DateTime fechaHora)

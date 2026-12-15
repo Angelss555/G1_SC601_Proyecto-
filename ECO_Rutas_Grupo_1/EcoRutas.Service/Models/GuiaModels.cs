@@ -1,5 +1,6 @@
 ﻿using System;
 using System.Collections.Generic;
+using System.ComponentModel.DataAnnotations;
 
 // Persona 4 — Valeria Calvo Chaves
 namespace EcoRutas.Service.Models
@@ -55,5 +56,13 @@ namespace EcoRutas.Service.Models
         {
             Pasajeros = new List<PasajeroGuiaModel>();
         }
+    }
+
+    // Cuerpo de PUT /api/guia/salidas/{salidaId}/pases/{paseId}/asistencia.
+    // Nullable + Required distingue el valor false de un campo omitido.
+    public class RegistrarAsistenciaModel
+    {
+        [Required(ErrorMessage = "Debe indicar si el pasajero asistió.")]
+        public bool? Asistio { get; set; }
     }
 }
