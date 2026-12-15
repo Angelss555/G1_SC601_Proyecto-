@@ -1,3 +1,4 @@
+
 <!DOCTYPE html>
 <html lang="es">
 <head>
@@ -23,12 +24,22 @@
 
                 <div class="collapse navbar-collapse" id="navegacionPrincipal">
                     <ul class="navbar-nav me-auto mb-2 mb-lg-0">
+
                         <li class="nav-item">
                             @Html.ActionLink("Inicio", "Index", "Home", new { area = "" }, new { @class = "nav-link" })
                         </li>
-                        @* Persona 4 Valeria Calvo: enlaces según el rol (la seguridad real está en [Authorize] y en la capa Service) *@
+
+                        <li class="nav-item">
+                            @Html.ActionLink("Catálogo de tours", "Index", "Catalogo", new { area = "" }, new { @class = "nav-link" })
+                        </li>
+
+                        @* Enlaces para el administrador *@
                         @if (User.IsInRole("Administrador"))
                         {
+                            <li class="nav-item">
+                                @Html.ActionLink("Salidas", "Index", "Salidas", new { area = "" }, new { @class = "nav-link" })
+                            </li>
+
                             <li class="nav-item">
                                 @Html.ActionLink("Usuarios", "Index", "Usuarios", new { area = "" }, new { @class = "nav-link" })
                             </li>
@@ -36,12 +47,20 @@
                                 @Html.ActionLink("Dashboard", "Index", "Dashboard", new { area = "" }, new { @class = "nav-link" })
                             </li>
                         }
+
+                        @* Enlaces para asociados *@
                         @if (User.IsInRole("Asociado"))
                         {
+                            <li class="nav-item">
+                                @Html.ActionLink("Mi carrito", "Index", "Carrito", new { area = "" }, new { @class = "nav-link" })
+                            </li>
+
                             <li class="nav-item">
                                 @Html.ActionLink("Mis reservas", "Index", "Historial", new { area = "" }, new { @class = "nav-link" })
                             </li>
                         }
+
+                        @* Enlace para guías *@
                         @if (User.IsInRole("Guía"))
                         {
                             <li class="nav-item">
@@ -55,6 +74,7 @@
                             </li>
                         }
                     </ul>
+
                     @Html.Partial("_LoginPartial")
                 </div>
             </div>
