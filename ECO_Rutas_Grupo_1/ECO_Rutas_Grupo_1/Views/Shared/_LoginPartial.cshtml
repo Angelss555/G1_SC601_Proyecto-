@@ -1,10 +1,20 @@
 @using Microsoft.AspNet.Identity
+@using System.Security.Claims
+
+@{
+    var claimsIdentity = User.Identity as ClaimsIdentity;
+    var nombreCompleto = claimsIdentity?.FindFirst(ClaimTypes.GivenName)?.Value;
+    if (String.IsNullOrWhiteSpace(nombreCompleto))
+    {
+        nombreCompleto = User.Identity.GetUserName();
+    }
+}
 
 <div class="ecorutas-account-nav">
     @if (Request.IsAuthenticated)
     {
         <span class="navbar-text ecorutas-user-name">
-            Hola, @User.Identity.GetUserName()
+            Hola, @nombreCompleto
         </span>
 
         if (User.IsInRole("Administrador"))

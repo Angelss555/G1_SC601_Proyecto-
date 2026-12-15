@@ -1,6 +1,5 @@
 ﻿@model EcoRutas.Service.Models.ListaPasajerosModel
-@* Persona 4 — Valeria Calvo Chaves. Lista de pasajeros de una salida (solo consulta).
-    No incluye pases de detalles cancelados. *@
+@* Persona 4: lista y registro de asistencia de los pases vigentes de la salida. *@
 @{
     ViewBag.Title = "Lista de pasajeros";
     var cultura = new System.Globalization.CultureInfo("es-CR");
@@ -30,6 +29,13 @@
                 {
                     <span class="badge text-bg-dark">Lista cerrada</span>
                 }
+                else
+                {
+                    <button type="button" class="btn btn-danger btn-sm mt-2" id="btnSolicitarCierre"
+                            data-url="@Url.Content("~/api/guia/salidas/" + s.SalidaId + "/cerrar-lista")">
+                        Cerrar lista
+                    </button>
+                }
             </div>
         </div>
     </div>
@@ -46,13 +52,17 @@
                     <th scope="col">Código de pase</th>
                     <th scope="col">Reservado por</th>
                     <th scope="col">Asistencia</th>
+                    @if (!s.ListaCerrada)
+                    {
+                        <th scope="col">Acción</th>
+                    }
                 </tr>
             </thead>
             <tbody>
                 @if (Model.Pasajeros.Count == 0)
                 {
                     <tr>
-                        <td colspan="6" class="text-center text-muted py-4">Esta salida no tiene pasajeros con reservas vigentes.</td>
+                        <td colspan="@(s.ListaCerrada ? 6 : 7)" class="text-center text-muted py-4">Esta salida no tiene pasajeros con reservas vigentes.</td>
                     </tr>
                 }
                 @{ var n = 1; }
@@ -67,16 +77,62 @@
                         <td>
                             @if (p.Asistio)
                             {
-                                <span class="badge text-bg-success">Asistió</span>
+                                <span class="badge text-bg-success js-estado-asistencia">Asistió</span>
                             }
                             else
                             {
-                                <span class="badge text-bg-light border">Sin registrar</span>
+                                <span class="badge text-bg-light border js-estado-asistencia">Sin registrar</span>
                             }
                         </td>
+                        @if (!s.ListaCerrada)
+                        {
+                            <td>
+                                @if (!p.Asistio)
+                                {
+                                    <button type="button" class="btn btn-sm btn-outline-success js-registrar-asistencia"
+                                            data-url="@Url.Content("~/api/guia/salidas/" + s.SalidaId + "/pases/" + p.PaseId + "/asistencia")">
+                                        <span class="js-texto-boton">Registrar asistencia</span>
+                                        <span class="spinner-border spinner-border-sm d-none" aria-hidden="true"></span>
+                                    </button>
+                                }
+                                else
+                                {
+                                    <span class="text-muted small">Registrada</span>
+                                }
+                            </td>
+                        }
                     </tr>
                 }
             </tbody>
         </table>
     </div>
 </div>
+
+@if (!s.ListaCerrada)
+{
+    <div class="modal fade" id="modalCerrarLista" tabindex="-1" aria-labelledby="modalCerrarListaTitulo" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h2 class="modal-title fs-5" id="modalCerrarListaTitulo">Cerrar lista de pasajeros</h2>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+                </div>
+                <div class="modal-body">
+                    ¿Confirma el cierre de la lista? Después de cerrarla no podrá modificar la asistencia.
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Volver</button>
+                    <button type="button" class="btn btn-danger" id="btnConfirmarCierre"
+                            data-url="@Url.Content("~/api/guia/salidas/" + s.SalidaId + "/cerrar-lista")">
+                        <span class="js-texto-boton">Confirmar cierre</span>
+                        <span class="spinner-border spinner-border-sm d-none" aria-hidden="true"></span>
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+}
+
+@section scripts {
+    @Scripts.Render("~/bundles/guiaasistencia")
+}

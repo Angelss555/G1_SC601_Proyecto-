@@ -1,6 +1,7 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.Data.Entity;
+using System.Data.Entity.Infrastructure;
 using System.Linq;
 using System.Threading.Tasks;
 using EcoRutas.Data.Entities;
@@ -110,6 +111,80 @@ namespace EcoRutas.Service.Services
                 };
 
                 return ResultadoOperacion<ListaPasajerosModel>.Ok(modelo);
+            }
+        }
+
+        // Registra o corrige la asistencia mientras la lista esté abierta.
+        // El pase debe pertenecer a la salida indicada, tener una reserva vigente
+        // y la salida debe estar asignada al guía autenticado.
+        public async Task<ResultadoOperacion> RegistrarAsistenciaAsync(int salidaId, int paseId, string guiaId, bool asistio)
+        {
+            if (salidaId <= 0 || paseId <= 0 || string.IsNullOrWhiteSpace(guiaId))
+                return ResultadoOperacion.DatosInvalidos("La solicitud de asistencia no es válida.");
+
+            using (var unitOfWork = _unitOfWorkFactory())
+            {
+                var pase = await unitOfWork.Repository<Pase>().Query()
+                    .Include(p => p.DetalleReserva.Salida)
+                    .SingleOrDefaultAsync(p => p.PaseId == paseId);
+
+                if (pase == null || pase.DetalleReserva.SalidaId != salidaId)
+                    return ResultadoOperacion.NoEncontrado("El pase no pertenece a la salida indicada o no existe.");
+
+                var salida = pase.DetalleReserva.Salida;
+                if (!string.Equals(salida.GuiaId, guiaId, StringComparison.Ordinal))
+                    return ResultadoOperacion.Prohibido("Esta salida no está asignada a usted.");
+
+                if (salida.ListaCerrada)
+                    return ResultadoOperacion.Conflicto("La lista ya está cerrada; no se puede modificar la asistencia.");
+
+                if (pase.Anulado || pase.DetalleReserva.EstadoDetalleReservaId == EstadoDetalleReserva.CanceladaId)
+                    return ResultadoOperacion.Conflicto("No se puede registrar asistencia para un pase anulado o cancelado.");
+
+                pase.Asistio = asistio;
+                await unitOfWork.SaveChangesAsync();
+
+                return ResultadoOperacion.Ok(asistio
+                    ? "Asistencia registrada."
+                    : "La asistencia quedó marcada como no presentada.");
+            }
+        }
+
+        // Cierra la lista el día de la salida o después. RowVersion evita que dos
+        // solicitudes concurrentes sobrescriban el estado de la salida sin detectarlo.
+        public async Task<ResultadoOperacion> CerrarListaAsync(int salidaId, string guiaId)
+        {
+            if (salidaId <= 0 || string.IsNullOrWhiteSpace(guiaId))
+                return ResultadoOperacion.DatosInvalidos("La solicitud de cierre no es válida.");
+
+            using (var unitOfWork = _unitOfWorkFactory())
+            {
+                var salida = await unitOfWork.Repository<Salida>().FindAsync(salidaId);
+                if (salida == null)
+                    return ResultadoOperacion.NoEncontrado("La salida no existe.");
+
+                if (!string.Equals(salida.GuiaId, guiaId, StringComparison.Ordinal))
+                    return ResultadoOperacion.Prohibido("Esta salida no está asignada a usted.");
+
+                if (salida.ListaCerrada)
+                    return ResultadoOperacion.Conflicto("La lista ya fue cerrada.");
+
+                if (salida.FechaHora.Date > DateTime.Today)
+                    return ResultadoOperacion.Conflicto("La lista solo se puede cerrar el día de la salida o después.");
+
+                salida.ListaCerrada = true;
+                salida.FechaCierre = DateTime.Now;
+
+                try
+                {
+                    await unitOfWork.SaveChangesAsync();
+                }
+                catch (DbUpdateConcurrencyException)
+                {
+                    return ResultadoOperacion.Conflicto("La salida cambió mientras se cerraba la lista. Actualice e intente de nuevo.");
+                }
+
+                return ResultadoOperacion.Ok("La lista de pasajeros se cerró correctamente.");
             }
         }
 

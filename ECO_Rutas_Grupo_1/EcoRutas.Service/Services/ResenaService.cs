@@ -66,8 +66,10 @@ namespace EcoRutas.Service.Services
 
             using (var unitOfWork = _unitOfWorkFactory())
             {
+                // El tour puede haberse inactivado después de la salida; eso no debe
+                // impedir que un pasajero que asistió publique su reseña.
                 var tourExiste = await unitOfWork.Repository<Tour>().Query()
-                    .AnyAsync(t => t.TourId == datos.TourId && t.EstadoId == Estado.ActivoId);
+                    .AnyAsync(t => t.TourId == datos.TourId);
                 if (!tourExiste)
                     return ResultadoOperacion<ResenaModel>.Error(ResultadoOperacion.CodigoNoEncontrado, "El tour indicado no existe.");
 
@@ -118,14 +120,36 @@ namespace EcoRutas.Service.Services
             }
         }
 
-        // PUNTO DE INTEGRACIÓN — Persona 4 (reglas de elegibilidad para reseñas).
-        // Debe devolver Ok() si el asociado puede reseñar el tour, o un error con su código:
-        //   403 si no participó en el tour (por ejemplo, no tiene un pase con asistencia),
-        //   409 si la salida todavía no ha ocurrido.
-        // El controlador ya traduce esos códigos a HTTP, así que no hay que tocar nada más.
-        protected virtual Task<ResultadoOperacion> VerificarElegibilidadAsync(IUnitOfWork unitOfWork, string usuarioId, int tourId)
+        // Solo puede reseñar quien tenga un pase vigente marcado como asistido,
+        // y una vez finalizada la salida (fecha/hora + duración del tour).
+        // Una reservación para una salida que aún no termina responde 409;
+        // sin participación registrada responde 403.
+        protected virtual async Task<ResultadoOperacion> VerificarElegibilidadAsync(IUnitOfWork unitOfWork, string usuarioId, int tourId)
         {
-            return Task.FromResult(ResultadoOperacion.Ok());
+            var ahora = DateTime.Now;
+            var pasesVigentesDelTour = unitOfWork.Repository<Pase>().Query()
+                .Where(p => p.DetalleReserva.Reserva.UsuarioId == usuarioId
+                            && p.DetalleReserva.Salida.TourId == tourId
+                            && p.DetalleReserva.EstadoDetalleReservaId != EstadoDetalleReserva.CanceladaId
+                            && !p.Anulado);
+
+            var asistioASalidaFinalizada = await pasesVigentesDelTour.AnyAsync(p =>
+                p.Asistio && DbFunctions.AddMinutes(
+                    p.DetalleReserva.Salida.FechaHora,
+                    p.DetalleReserva.Salida.Tour.DuracionMinutos) <= ahora);
+
+            if (asistioASalidaFinalizada)
+                return ResultadoOperacion.Ok();
+
+            var tieneSalidaAunNoFinalizada = await pasesVigentesDelTour.AnyAsync(p =>
+                DbFunctions.AddMinutes(
+                    p.DetalleReserva.Salida.FechaHora,
+                    p.DetalleReserva.Salida.Tour.DuracionMinutos) > ahora);
+
+            if (tieneSalidaAunNoFinalizada)
+                return ResultadoOperacion.Conflicto("La salida todavía no ha finalizado. Podrá reseñar el tour cuando termine.");
+
+            return ResultadoOperacion.Prohibido("Solo puede reseñar un tour después de asistir a una salida con un pase vigente marcado como asistido.");
         }
 
         private static IQueryable<ResenaModel> Proyectar(IQueryable<Resena> consulta)
